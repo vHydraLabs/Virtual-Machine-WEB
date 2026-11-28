@@ -97,7 +97,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
   diagnostic=profile==="test";shown=true;
   post("phase",{message:"Cargando QEMU…"});
   const direct=profile==="linux" && bootMode!=="bios" ? await rayeBootFiles(iso) : null;
-  const ram=guestRam(requestedRam,direct?3072:profiles[profile].ram);
+  const ram=guestRam(requestedRam,direct?2047:profiles[profile].ram);
   const names=["bios-256k.bin","vgabios-stdvga.bin","kvmvapic.bin",...(diagnostic?["probe.bin"]:[]),...(direct?["linuxboot_dma.bin"]:[])];
   const [binary,roms]=await Promise.all([getEngine(),Promise.all(names.map(name=>getFile(new URL("./rom/"+name,import.meta.url))))]);
   const memory=engineMemory(binary,ram);

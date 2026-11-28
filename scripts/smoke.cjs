@@ -31,7 +31,7 @@ const {chromium} = require("playwright");
     if (process.env.HYDRA_TEST_ISO) {
       await page.locator("#iso").setInputFiles(process.env.HYDRA_TEST_ISO);
       await page.locator("#disk").selectOption("2");
-      await page.locator("#ram").fill("3072");
+      await page.locator("#ram").fill("2047");
       for (const medium of ["ISO local","disco persistente"]) {
         await page.click("#start");
         await page.waitForFunction(() => {

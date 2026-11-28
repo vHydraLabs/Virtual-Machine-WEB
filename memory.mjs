@@ -1,4 +1,4 @@
-export const minRam=128, maxRam=3072;
+export const minRam=128, maxRam=2047;
 export function guestRam(value, fallback) {
   const ram=value==null ? fallback : value;
   if (!Number.isInteger(ram) || ram<minRam || ram>maxRam)
@@ -12,7 +12,7 @@ export function guestRam(value, fallback) {
 // while QEMU is running, so its pthreads and generated TCG modules share stable views.
 export function engineMemory(binary,ram) {
   const baseline=2300;
-  const heapMiB=ram>2300 ? ram+960 : Math.max(baseline,ram+640);
+  const heapMiB=Math.max(baseline,ram+640);
   if (heapMiB>baseline) {
     const original=baseline*16, pages=heapMiB*16;
     const leb3=n=>[(n&127)|128,((n>>7)&127)|128,n>>14];

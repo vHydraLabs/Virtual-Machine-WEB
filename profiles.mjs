@@ -6,8 +6,8 @@ export const profiles={
   vista:{ram:1024,disk:32,cores:1},
   win7:{ram:1024,disk:32,cores:1},
   win8:{ram:1536,disk:32,cores:2},
-  win10:{ram:2048,disk:64,cores:2},
-  win11:{ram:3072,disk:64,cores:2}
+  win10:{ram:2047,disk:64,cores:2},
+  win11:{ram:2047,disk:64,cores:2}
 };
 export function detectProfile(filename) {
   const match=/(?:windows|win)[ ._-]*(xp|vista|11|10|8(?:[._]1)?|7)(?!\d)/i.exec(filename);

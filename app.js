@@ -10,7 +10,7 @@ function update() {
   const test = el("profile").value === "test";
   for (const id of settings) el(id).disabled = !!worker || (id === "disk" && test);
   const profile=el("profile").value;
-  el("ramNote").textContent="RAM de 128 a 3072 MiB. Auto usa "+profiles[profile].ram+" MiB"+(profile==="linux"?" o 3072 MiB para el arranque directo de Raye.":".");
+  el("ramNote").textContent="RAM de 128 a 2047 MiB. Auto usa "+profiles[profile].ram+" MiB"+(profile==="linux"?" o 2047 MiB para el arranque directo de Raye.":".");
   el("win11Note").hidden=profile!=="win11";
   el("bootChoice").hidden = el("profile").value !== "linux";
   el("start").disabled = !ready || !!worker;

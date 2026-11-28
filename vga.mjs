@@ -1,3 +1,4 @@
+import {notice} from "./locale.mjs";
 // Standard VGA PCI BAR 0 holds VRAM. BAR 2 exposes Bochs VBE's 16-bit display registers.
 const ega = [
   0x000000,0x0000aa,0x00aa00,0x00aaaa,0xaa0000,0xaa00aa,0xaa5500,0xaaaaaa,
@@ -12,7 +13,7 @@ export class VgaDisplay {
   async hostAddress(physical) {
     const line=await this.monitor.command("human-monitor-command",{"command-line":"gpa2hva 0x"+physical.toString(16)});
     const match=/\bis (0x[0-9a-f]+)\s*$/i.exec(line);
-    if (!match) throw Error("QEMU no pudo mapear la memoria de video.");
+    if (!match) throw notice("QEMU could not map video memory.","QEMU no pudo mapear la memoria de video.");
     return Number(match[1]);
   }
   async discover() {

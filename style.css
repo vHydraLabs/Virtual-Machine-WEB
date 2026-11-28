@@ -42,3 +42,6 @@ footer{margin-top:26px;padding-top:14px;border-top:1px solid #282d2d}footer stro
 @media(min-width:771px){#viewport:not(.expanded):not(:fullscreen){max-height:max(310px,calc(100vh - 300px))}}
 footer a{color:var(--soft);text-underline-offset:3px}
 #screen{image-rendering:auto}
+#language{font:inherit;font-size:.82rem;color:var(--soft);background:#101314;border:1px solid #373e40;border-radius:8px;padding:5px 8px}
+.mast-mode{margin-left:auto;margin-right:14px}
+@media(max-width:520px){.mast-mode{display:none}}

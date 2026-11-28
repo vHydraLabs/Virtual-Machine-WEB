@@ -1,10 +1,11 @@
+import {notice} from "./locale.mjs";
 // QEMU provides packed RGB. Upload the changed strip without expanding its pixels in JS.
 export function createVideo(canvas) {
   const gl = canvas.getContext("webgl2", {alpha:false, antialias:false, preserveDrawingBuffer:true});
   let width = 0, height = 0;
   if (!gl) {
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw Error("El navegador no ofrece una superficie de video.");
+    if (!ctx) throw notice("The browser could not create a display surface.","El navegador no ofrece una superficie de video.");
     return {name:"Canvas", reset(){width=height=0;}, draw(frame){
       if (width!==frame.width || height!==frame.height) {
         canvas.width = width = frame.width; canvas.height = height = frame.height;

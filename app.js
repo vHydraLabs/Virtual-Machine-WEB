@@ -1,8 +1,17 @@
+import {notice,setupLanguage,text} from "./locale.mjs";
 import {profiles,detectProfile} from "./profiles.mjs";
 import {guestRam} from "./memory.mjs";
 
 const el = id => document.getElementById(id);
-const status = text => { el("status").textContent = text; };
+let currentStatus=["Powered off","Apagada"], currentError=[];
+function status(en,es) {currentStatus=[en,es]; el("status").textContent=text(en,es);}
+function refreshLanguage() {
+  status(...currentStatus);
+  el("error").textContent=text(...currentError)||"";
+  if(el("screen").hidden) el("engineInfo").textContent=text("Running locally","Ejecución local");
+  el("isoName").textContent=el("iso").files[0]?.name || text("No ISO selected","Ninguna seleccionada");
+  update();
+}
 let ready = false, worker, running = false, video, frames = 0;
 const settings = ["profile", "ram", "cores", "disk", "choose", "clear", "bootMode"];
 const keysDown = new Set(), buttonsDown = new Set();
@@ -10,69 +19,70 @@ function update() {
   const test = el("profile").value === "test";
   for (const id of settings) el(id).disabled = !!worker || (id === "disk" && test);
   const profile=el("profile").value;
-  el("ramNote").textContent="RAM de 128 a 2047 MiB. Auto usa "+profiles[profile].ram+" MiB"+(profile==="linux"?" o 2047 MiB para el arranque directo de Raye.":".");
+  el("ramNote").textContent=text(`Enter 128–2047 MiB. Auto uses ${profiles[profile].ram} MiB`+(profile==="linux"?" or 2047 MiB for direct Raye boot.":"."),"RAM de 128 a 2047 MiB. Auto usa "+profiles[profile].ram+" MiB"+(profile==="linux"?" o 2047 MiB para el arranque directo de Raye.":"."));
   el("win11Note").hidden=profile!=="win11";
   el("bootChoice").hidden = el("profile").value !== "linux";
   el("start").disabled = !ready || !!worker;
   el("force").disabled = !worker;
   el("cad").disabled = el("power").disabled = !running;
   el("guestLabel").textContent = el("profile").selectedOptions[0].textContent;
-  el("diskNote").textContent = test ? "La prueba usa un disquete de diagnóstico." :
-    "El disco se guarda en este navegador. Su tamaño se fija al crearlo con una ISO.";
+  el("diskNote").textContent = test ? text("The boot test uses a diagnostic floppy disk.","La prueba usa un disquete de diagnóstico.") :
+    text("The disk stays in this browser. Its size is set when you create it with an ISO.","El disco se guarda en este navegador. Su tamaño se fija al crearlo con una ISO.");
   document.body.dataset.running = String(running);
 }
-function stop(message) {
+function stop(message,es) {
+  currentError=[message,es];
   worker?.terminate(); worker = undefined; running = false;
   video?.reset(); frames = 0;
   keysDown.clear(); buttonsDown.clear();
   el("screen").hidden = true; el("empty").hidden = false; el("fps").textContent = "";
-  el("engineInfo").textContent = "Ejecución local";
-  el("error").textContent = message || ""; status("Apagada"); update();
+  el("engineInfo").textContent = text("Running locally","Ejecución local");
+  el("error").textContent = text(message,es) || ""; status("Powered off","Apagada"); update();
 }
 async function prepare() {
-  if (!isSecureContext) throw Error("Abrí la consola por HTTPS o en localhost.");
+  if (!isSecureContext) throw notice("Open the console over HTTPS or on localhost.","Abrí la consola por HTTPS o en localhost.");
   if (!crossOriginIsolated) {
-    if (!navigator.serviceWorker) throw Error("Este navegador necesita soporte de service workers.");
+    if (!navigator.serviceWorker) throw notice("This browser needs service worker support.","Este navegador necesita soporte de service workers.");
     await navigator.serviceWorker.register(new URL("./isolation-sw.js", import.meta.url));
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) await new Promise((resolve,reject) => {
-      const timer = setTimeout(() => reject(Error("Recargá la página para activar la memoria compartida.")), 10000);
+      const timer = setTimeout(() => reject(notice("Reload the page to enable shared memory.","Recargá la página para activar la memoria compartida.")), 10000);
       navigator.serviceWorker.addEventListener("controllerchange", () => {clearTimeout(timer); resolve();}, {once:true});
     });
     const key = "hydra-reload-" + location.pathname;
     if (!sessionStorage.getItem(key)) {sessionStorage.setItem(key,"1"); location.reload(); return;}
     sessionStorage.removeItem(key);
-    throw Error("El navegador bloqueó la memoria compartida. Abrí el enlace directamente en una pestaña.");
+    throw notice("The browser blocked shared memory. Open the link directly in a tab.","El navegador bloqueó la memoria compartida. Abrí el enlace directamente en una pestaña.");
   }
   sessionStorage.removeItem("hydra-reload-" + location.pathname);
-  if (typeof SharedArrayBuffer === "undefined" || !window.Worker) throw Error("Este navegador no admite los hilos de WebAssembly.");
+  if (typeof SharedArrayBuffer === "undefined" || !window.Worker) throw notice("This browser does not support WebAssembly threads.","Este navegador no admite los hilos de WebAssembly.");
   ready = true; update();
 }
 el("start").onclick = async () => {
   if (!ready || worker) return;
   try {
     const ram = el("ram");
-    if (ram.validity.badInput) throw Error("Escribí la memoria en MiB enteros.");
+    if (ram.validity.badInput) throw notice("Enter memory as a whole number of MiB.","Escribí la memoria en MiB enteros.");
     const requestedRam = ram.value === "" ? null : guestRam(ram.valueAsNumber,512);
     const {createVideo} = await import("./video.mjs");
     video ??= createVideo(el("screen"));
     if (worker) return;
-    el("error").textContent = ""; document.body.dataset.booted = "false"; document.body.dataset.probeTail = ""; document.body.dataset.kernelStage = "";
+    currentError=[]; el("error").textContent = ""; document.body.dataset.booted = "false"; document.body.dataset.probeTail = ""; document.body.dataset.kernelStage = "";
     const vm = worker = new Worker(new URL("./vm.mjs",import.meta.url),{type:"module"});
-    vm.onerror = e => {if (worker === vm) stop(e.message || "Falló el worker de QEMU.");};
+    vm.onerror = e => {if (worker === vm) stop(e.message || "The QEMU worker failed.",e.message || "Falló el worker de QEMU.");};
     vm.onmessage = ({data}) => {
       if (vm !== worker) return;
       switch (data.type) {
-        case "error": stop(data.message); return;
+        case "error": stop(data.message,data.es); return;
         case "off": stop(); return;
-        case "phase": status(data.message); return;
+        case "phase": status(data.message,data.es); return;
         case "running":
-          running = true; status("Encendida · "+data.ram+" MiB"); update();
+          running = true; status("Running · "+data.ram+" MiB","Encendida · "+data.ram+" MiB"); update();
           if (data.gib) el("disk").value = String(data.gib);
           el("viewport").focus(); return;
         case "kernel":
           document.body.dataset.kernelStage = data.stage;
-          status(data.stage==="linux"?"Kernel de Raye iniciado":"Raye inició el sistema live");
+          status(data.stage==="linux"?"Raye kernel started":"Raye started the live system",data.stage==="linux"?"Kernel de Raye iniciado":"Raye inició el sistema live");
           return;
         case "booted": document.body.dataset.booted = "true"; return;
         case "probe": document.body.dataset.probeTail = data.tail; return;
@@ -82,13 +92,13 @@ el("start").onclick = async () => {
             el("empty").hidden = true; el("screen").hidden = false;
             el("engineInfo").textContent = data.width + " × " + data.height + " · " + video.name;
             vm.postMessage({type:"painted",buffer:data.buffer},[data.buffer]);
-          } catch (error) {stop(error.message);}
+          } catch (error) {stop(error.message,error.es);}
       }
     };
-    status("Preparando…"); update();
+    status("Preparing…","Preparando…"); update();
     vm.postMessage({type:"start", profile:el("profile").value, ram:requestedRam, bootMode:el("bootMode").value,
       cores:+el("cores").value, gib:+el("disk").value, iso:el("iso").files[0]});
-  } catch (error) {stop(error.message);}
+  } catch (error) {stop(error.message,error.es);}
 };
 let lastSample = performance.now();
 setInterval(() => {
@@ -97,9 +107,9 @@ setInterval(() => {
   lastSample = now; frames = 0;
 },1000);
 document.addEventListener("visibilitychange", () => worker?.postMessage({type:"visible",value:!document.hidden}));
-el("power").onclick = () => {worker?.postMessage({type:"power"}); status("Solicitando apagado…");};
+el("power").onclick = () => {worker?.postMessage({type:"power"}); status("Requesting shutdown…","Solicitando apagado…");};
 el("force").onclick = () => {
-  if (worker && (!running || confirm("¿Forzar el apagado? El sistema invitado puede perder cambios pendientes."))) {
+  if (worker && (!running || confirm(text("Force power off? The guest may lose unsaved changes.","¿Forzar el apagado? El sistema invitado puede perder cambios pendientes.")))) {
     if (running) worker.postMessage({type:"force"}); else stop();
   }
 };
@@ -120,7 +130,7 @@ el("iso").onchange = () => {
     el("profile").value=detectProfile(file.name);
     applyProfile();
   }
-  el("isoName").textContent = file?.name || "Ninguna seleccionada"; el("clear").hidden = !file; update();
+  el("isoName").textContent = file?.name || text("No ISO selected","Ninguna seleccionada"); el("clear").hidden = !file; update();
 };
 el("clear").onclick = () => {el("iso").value = ""; el("iso").onchange();};
 for (const [id,tab] of [["tabConsole","console"],["tabSettings","settings"]]) el(id).onclick = () => {
@@ -201,5 +211,5 @@ screenEl.addEventListener("wheel",e=>{
   e.preventDefault(); const b=e.deltaY>0?"wheel-down":"wheel-up";send([btnEvent(b,true),btnEvent(b,false)]);
 },{passive:false});
 
-update();
-prepare().catch(error => stop(error.message));
+setupLanguage(refreshLanguage);
+prepare().catch(error => stop(error.message,error.es));

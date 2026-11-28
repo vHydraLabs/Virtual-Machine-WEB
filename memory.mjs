@@ -1,8 +1,9 @@
+import {notice} from "./locale.mjs";
 export const minRam=128, maxRam=2047;
 export function guestRam(value, fallback) {
   const ram=value==null ? fallback : value;
   if (!Number.isInteger(ram) || ram<minRam || ram>maxRam)
-    throw Error("Escribí entre "+minRam+" y "+maxRam+" MiB de RAM, o dejá el campo vacío para usar Auto.");
+    throw notice(`Enter ${minRam}–${maxRam} MiB of RAM, or leave the field empty for Auto.`,"Escribí entre "+minRam+" y "+maxRam+" MiB de RAM, o dejá el campo vacío para usar Auto.");
   return ram;
 }
 
@@ -32,10 +33,10 @@ export function engineMemory(binary,ram) {
       }
       position=end;
     }
-    if(!found) throw Error("Esta versión del motor no admite ampliar la memoria solicitada.");
+    if(!found) throw notice("This engine build cannot reserve the requested memory.","Esta versión del motor no admite ampliar la memoria solicitada.");
   }
   try {return new WebAssembly.Memory({initial:heapMiB*16,maximum:heapMiB*16,shared:true});}
-  catch {throw Error("El navegador no pudo reservar memoria para "+ram+" MiB de RAM. Probá un valor menor.");}
+  catch {throw notice(`The browser could not reserve memory for ${ram} MiB of RAM. Try a smaller value.`,"El navegador no pudo reservar memoria para "+ram+" MiB de RAM. Probá un valor menor.");}
 }
 export function ramArgs(ram) {
   const args=["-m",String(ram)];

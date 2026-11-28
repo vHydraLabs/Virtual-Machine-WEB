@@ -1,3 +1,4 @@
+import {notice} from "./locale.mjs";
 import {diskSizes} from "./profiles.mjs";
 const GiB=1024**3;
 export function mountFile(fs,path,size,read,write) {
@@ -19,9 +20,9 @@ export function mountFile(fs,path,size,read,write) {
     }
   };
 }
-export function attachIso(fs,file,path="/cd.iso") {
+export function attachIso(fs,file) {
   const reader=new FileReaderSync();
-  mountFile(fs,path,file.size,(out,at)=>{
+  mountFile(fs,"/cd.iso",file.size,(out,at)=>{
     out.set(new Uint8Array(reader.readAsArrayBuffer(file.slice(at,at+out.length))));
   });
 }
@@ -33,7 +34,7 @@ export async function openDisk(profile,gib,allowCreate) {
   let file;
   try {file=await dir.getFileHandle(profile+".disk",{create:allowCreate});}
   catch (error) {
-    if (error.name==="NotFoundError") throw Error("Elegí una ISO para el primer arranque de este sistema.");
+    if (error.name==="NotFoundError") throw notice("Select an ISO to boot this system for the first time.","Elegí una ISO para el primer arranque de este sistema.");
     throw error;
   }
   const handle=await file.createSyncAccessHandle();
@@ -41,20 +42,20 @@ export async function openDisk(profile,gib,allowCreate) {
     const header=new Uint8Array(8), magic=0x48594431, view=new DataView(header.buffer);
     if (handle.getSize()===0) {
       view.setUint32(0,magic);view.setUint32(4,gib);
-      if(handle.write(header,{at:0})!==header.length) throw Error("No se pudo crear el disco.");
+      if(handle.write(header,{at:0})!==header.length) throw notice("Could not create the virtual disk.","No se pudo crear el disco.");
       handle.flush();
     } else {
-      if(handle.read(header,{at:0})!==8 || view.getUint32(0)!==magic) throw Error("El disco local no tiene un formato válido.");
+      if(handle.read(header,{at:0})!==8 || view.getUint32(0)!==magic) throw notice("The local disk has an invalid format.","El disco local no tiene un formato válido.");
       gib=view.getUint32(4);
     }
-    if (!diskSizes.includes(gib)) throw Error("Capacidad de disco desconocida.");
+    if (!diskSizes.includes(gib)) throw notice("Unknown disk capacity.","Capacidad de disco desconocida.");
     return {gib, handle, mount(fs) {
       mountFile(fs,"/disk.raw",gib*GiB,(out,pos)=>{
         // Some browsers require non-shared typed arrays in the OPFS API.
         const bytes=new Uint8Array(out.length);
         handle.read(bytes,{at:4096+pos});out.set(bytes);
       },(bytes,pos)=>{
-        if(handle.write(new Uint8Array(bytes),{at:4096+pos})!==bytes.length) throw Error("No queda espacio para el disco local.");
+        if(handle.write(new Uint8Array(bytes),{at:4096+pos})!==bytes.length) throw notice("There is no space left for the local disk.","No queda espacio para el disco local.");
       });
     }};
   } catch(error){handle.close();throw error;}

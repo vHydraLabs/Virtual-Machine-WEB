@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#080a0b">
-  <meta name="description" content="Emulá una PC x86 en tu navegador con QEMU. Probá el disquete de Hydra Labs o arrancá tu propia ISO con memoria, núcleos y disco configurables.">
-  <title>Hydra Labs · Consola virtual</title>
+  <meta name="description" data-attr="content" data-es="Emulá una PC x86 en tu navegador con QEMU. Probá el disquete de Hydra Labs o arrancá tu propia ISO con memoria, núcleos y disco configurables." content="Run an x86 PC in your browser with QEMU. Try the Hydra Labs boot disk or boot your own ISO with configurable memory, CPU cores and storage.">
+  <title data-es="Hydra Labs · Consola virtual">Hydra Labs · Virtual console</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
 </head>
@@ -23,56 +23,56 @@
   <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h10m4 0h4M3 12h3m4 0h11M3 18h12m4 0h2"/><circle cx="15" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
 </svg>
 <main>
-  <header class="mast"><div class="wordmark"><span class="hydra-mark" aria-hidden="true"><b></b><b></b><b></b></span>HYDRA<span class="labs">LABS</span></div><span class="mast-mode"><span class="link-light" aria-hidden="true"></span> QEMU en tu navegador</span></header>
-  <div class="heading"><h1>Consola virtual</h1><span id="status" role="status">Apagada</span></div>
+  <header class="mast"><div class="wordmark"><span class="hydra-mark" aria-hidden="true"><b></b><b></b><b></b></span>HYDRA<span class="labs">LABS</span></div><span class="mast-mode"><span class="link-light" aria-hidden="true"></span> <span data-es="QEMU en tu navegador">QEMU in your browser</span></span><select id="language" aria-label="Language / Idioma"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></header>
+  <div class="heading"><h1 data-es="Consola virtual">Virtual console</h1><span id="status" role="status">Powered off</span></div>
   <div class="layout">
     <section id="settingsPane" class="settings" aria-labelledby="settingsTitle">
-      <header class="pane-header"><svg aria-hidden="true"><use href="#sliders"/></svg><h2 id="settingsTitle">Configuración</h2></header>
+      <header class="pane-header"><svg aria-hidden="true"><use href="#sliders"/></svg><h2 id="settingsTitle" data-es="Configuración">Settings</h2></header>
       <div class="group">
-        <label class="setting" for="profile"><i class="icon"><svg><use href="#monitor"/></svg></i>Sistema<select id="profile"><option value="test">Prueba de arranque</option><option value="linux">Linux x86</option><option value="xp">Windows XP</option><option value="vista">Windows Vista</option><option value="win7">Windows 7</option><option value="win8">Windows 8 / 8.1</option><option value="win10">Windows 10</option><option value="win11">Windows 11 (experimental)</option></select></label>
-        <label class="setting" for="ram"><i class="icon"><svg><use href="#memory"/></svg></i>Memoria<input id="ram" type="number" inputmode="numeric" min="128" max="2047" step="1" placeholder="Auto" aria-describedby="ramNote"><span class="unit">MiB</span></label>
-        <label class="setting" for="cores"><i class="icon"><svg><use href="#cpu"/></svg></i>Núcleos<select id="cores"><option>1</option><option>2</option></select></label>
-        <label class="setting" for="disk"><i class="icon"><svg><use href="#drive"/></svg></i>Disco<select id="disk"><option>2</option><option selected>8</option><option>16</option><option>32</option><option>64</option></select><span class="unit">GiB</span></label>
+        <label class="setting" for="profile"><i class="icon"><svg><use href="#monitor"/></svg></i><span data-es="Sistema">System</span><select id="profile"><option value="test" data-es="Prueba de arranque">Boot test</option><option value="linux">Linux x86</option><option value="xp">Windows XP</option><option value="vista">Windows Vista</option><option value="win7">Windows 7</option><option value="win8">Windows 8 / 8.1</option><option value="win10">Windows 10</option><option value="win11">Windows 11 (experimental)</option></select></label>
+        <label class="setting" for="ram"><i class="icon"><svg><use href="#memory"/></svg></i><span data-es="Memoria">Memory</span><input id="ram" type="number" inputmode="numeric" min="128" max="2047" step="1" placeholder="Auto" aria-describedby="ramNote"><span class="unit">MiB</span></label>
+        <label class="setting" for="cores"><i class="icon"><svg><use href="#cpu"/></svg></i><span data-es="Núcleos">CPU cores</span><select id="cores"><option>1</option><option>2</option></select></label>
+        <label class="setting" for="disk"><i class="icon"><svg><use href="#drive"/></svg></i><span data-es="Disco">Disk</span><select id="disk"><option>2</option><option selected>8</option><option>16</option><option>32</option><option>64</option></select><span class="unit">GiB</span></label>
       </div>
       <p class="note" id="ramNote"></p>
-      <label class="setting" id="bootChoice" hidden>Arranque Linux<select id="bootMode"><option value="auto">Automático</option><option value="bios">Menú BIOS de la ISO</option></select></label>
-      <p class="note" id="win11Note" hidden>Windows 11 requiere 4 GB de RAM, UEFI con capacidad de arranque seguro y TPM 2.0. Esta VM ofrece BIOS y hasta 2047 MiB. El instalador oficial puede detenerse. <a href="https://www.microsoft.com/windows/windows-11-specifications">Requisitos de Microsoft</a></p>
-      <p class="note" id="diskNote">La prueba usa un disquete de diagnóstico.</p>
-      <h3>Medio de arranque</h3>
-      <button id="choose" class="setting pick"><i class="icon"><svg><use href="#disc"/></svg></i><span>Elegir ISO local<small id="isoName">Ninguna seleccionada</small></span></button>
+      <label class="setting" id="bootChoice" hidden><span data-es="Arranque Linux">Linux boot</span><select id="bootMode"><option value="auto" data-es="Automático">Automatic</option><option value="bios" data-es="Menú BIOS de la ISO">ISO boot menu (BIOS)</option></select></label>
+      <p class="note" id="win11Note" hidden><span data-es="Windows 11 requiere 4 GB de RAM, UEFI con capacidad de arranque seguro y TPM 2.0. Esta VM ofrece BIOS y hasta 2047 MiB. El instalador oficial puede detenerse.">Windows 11 requires 4 GB of RAM, Secure Boot-capable UEFI and TPM 2.0. This VM uses legacy BIOS and supports up to 2047 MiB. The official installer may stop.</span> <a href="https://www.microsoft.com/windows/windows-11-specifications" data-es="Requisitos de Microsoft">Microsoft requirements</a></p>
+      <p class="note" id="diskNote">The boot test uses a diagnostic floppy disk.</p>
+      <h3 data-es="Medio de arranque">Boot media</h3>
+      <button id="choose" class="setting pick"><i class="icon"><svg><use href="#disc"/></svg></i><span><span data-es="Elegir ISO local">Choose local ISO</span><small id="isoName">No ISO selected</small></span></button>
       <input id="iso" type="file" accept=".iso,application/x-iso9660-image" hidden>
-      <button id="clear" class="remove" hidden>Quitar ISO</button>
-      <p class="note">La ISO se lee en tu equipo. Elegí un sistema x86 compatible con BIOS y la memoria disponible.</p>
+      <button id="clear" class="remove" hidden><span data-es="Quitar ISO">Remove ISO</span></button>
+      <p class="note" data-es="La ISO se lee en tu equipo. Elegí un sistema x86 compatible con BIOS y la memoria disponible.">The ISO stays on your device. Choose an x86 system that supports BIOS boot and fits the available memory.</p>
     </section>
     <section id="consolePane" class="console" aria-labelledby="consoleTitle">
-      <header class="pane-header console-header"><svg aria-hidden="true"><use href="#monitor"/></svg><h2 id="consoleTitle">Pantalla de la máquina</h2><span class="corner-line" aria-hidden="true"></span><button id="full" class="expand-view"><svg aria-hidden="true"><use href="#expand"/></svg>Pantalla completa</button></header>
+      <header class="pane-header console-header"><svg aria-hidden="true"><use href="#monitor"/></svg><h2 id="consoleTitle" data-es="Pantalla de la máquina">Guest display</h2><span class="corner-line" aria-hidden="true"></span><button id="full" class="expand-view"><svg aria-hidden="true"><use href="#expand"/></svg><span data-es="Pantalla completa">Full screen</span></button></header>
       <div class="viewer">
-      <div id="viewport" tabindex="0" aria-label="Pantalla interactiva de la máquina virtual">
+      <div id="viewport" tabindex="0" aria-label="Interactive virtual machine display" data-attr="aria-label" data-es="Pantalla interactiva de la máquina virtual">
         <div id="empty">
           <div class="standby">
             <div class="chip-scene" aria-hidden="true"><div class="chip-board"><i class="traces"></i><i class="die"></i><i class="lid"><span class="hydra-mark"><b></b><b></b><b></b></span></i></div></div>
-            <strong id="guestLabel">Prueba de arranque</strong>
-            <button class="primary" id="start"><svg aria-hidden="true"><use href="#powerIcon"/></svg>Encender máquina</button>
+            <strong id="guestLabel" data-es="Prueba de arranque">Boot test</strong>
+            <button class="primary" id="start"><svg aria-hidden="true"><use href="#powerIcon"/></svg><span data-es="Encender máquina">Start machine</span></button>
           </div>
         </div>
-        <canvas id="screen" width="640" height="480" hidden aria-label="Pantalla del sistema invitado"></canvas>
-        <button id="exitFull" hidden>Salir de pantalla completa</button>
+        <canvas id="screen" width="640" height="480" hidden aria-label="Guest operating system display" data-attr="aria-label" data-es="Pantalla del sistema invitado"></canvas>
+        <button id="exitFull" hidden><span data-es="Salir de pantalla completa">Exit full screen</span></button>
       </div>
-      <div class="video-bar"><span id="engineInfo">Ejecución local</span><output id="fps" title="Cuadros nuevos dibujados por segundo"></output></div>
+      <div class="video-bar"><span id="engineInfo">Running locally</span><output id="fps" title="Display updates per second" data-attr="title" data-es="Cuadros nuevos dibujados por segundo"></output></div>
       </div>
       
       <div class="group tools">
-        <button disabled id="cad" class="setting"><i class="icon gray"><svg><use href="#keyboard"/></svg></i>Enviar Ctrl + Alt + Supr</button>
-        <button disabled id="power" class="setting"><i class="icon orange"><svg><use href="#powerIcon"/></svg></i>Apagar</button>
-        <button disabled id="force" class="setting destructive">Forzar apagado</button>
+        <button disabled id="cad" class="setting"><i class="icon gray"><svg><use href="#keyboard"/></svg></i><span data-es="Enviar Ctrl + Alt + Supr">Send Ctrl + Alt + Delete</span></button>
+        <button disabled id="power" class="setting"><i class="icon orange"><svg><use href="#powerIcon"/></svg></i><span data-es="Apagar">Shut down</span></button>
+        <button disabled id="force" class="setting destructive"><span data-es="Forzar apagado">Force power off</span></button>
       </div>
     </section>
   </div>
-  <footer>Hecho por <strong>Hydra Labs</strong> · <a href="./creditos.html">Motor y licencias</a></footer>
+  <footer><span data-es="Hecho por">Made by</span> <strong>Hydra Labs</strong> · <a href="./creditos.html" data-es="Motor y licencias">Engine and licenses</a></footer>
   <p id="error" role="alert"></p>
-  <nav class="tabbar" aria-label="Secciones">
-    <button id="tabConsole" aria-controls="consolePane" aria-current="page"><svg><use href="#monitor"/></svg>Consola</button>
-    <button id="tabSettings" aria-controls="settingsPane"><svg><use href="#sliders"/></svg>Ajustes</button>
+  <nav class="tabbar" aria-label="Sections" data-attr="aria-label" data-es="Secciones">
+    <button id="tabConsole" aria-controls="consolePane" aria-current="page"><svg><use href="#monitor"/></svg><span data-es="Consola">Console</span></button>
+    <button id="tabSettings" aria-controls="settingsPane"><svg><use href="#sliders"/></svg><span data-es="Ajustes">Settings</span></button>
   </nav>
 </main>
 </body>

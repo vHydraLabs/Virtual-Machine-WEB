@@ -1,3 +1,4 @@
+import {notice} from "./locale.mjs";
 import startQemu from "./runtime/qemu.mjs";
 import {Monitor} from "./monitor.mjs";
 import {attachIso,openDisk} from "./storage.mjs";
@@ -24,24 +25,24 @@ function finish(error) {
   stopping=true;active=false;clearTimeout(bootTimer);
   let message=error?.message;
   try{closeDisk();}catch(e){message=e.message;}
-  post(message?"error":"off",{message});
+  post(message?"error":"off",{message,es:message===error?.message?error?.es:undefined});
 }
 async function getFile(url) {
   const r=await fetch(url);
-  if(!r.ok) throw Error("No se pudo cargar "+new URL(url,import.meta.url).pathname.split("/").pop()+" ("+r.status+").");
+  if(!r.ok) throw notice(`Could not load ${r.url} (HTTP ${r.status}).`,`No se pudo cargar ${r.url} (HTTP ${r.status}).`);
   return new Uint8Array(await r.arrayBuffer());
 }
 async function getEngine() {
   const path=new URL("qemu-system-x86_64.wasm",runtime);
   let binary;
   try {binary=await getFile(path);} catch {binary=await getFile(upstream);}
-  if(binary.length!==40799480) throw Error("La descarga del motor está incompleta.");
+  if(binary.length!==40799480) throw notice("The emulator download is incomplete.","La descarga del motor está incompleta.");
   // Git's immutable blob ID also covers the object size and type.
   const prefix=new TextEncoder().encode("blob "+binary.length+"\0");
   const content=new Uint8Array(prefix.length+binary.length);content.set(prefix);content.set(binary,prefix.length);
   const digest=new Uint8Array(await crypto.subtle.digest("SHA-1",content));
   if(Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("")!=="fef74e9681c75a5828c071c69069a1e82dc61dd5")
-    throw Error("El motor descargado no coincide con la versión de Hydra Labs.");
+    throw notice("The downloaded emulator does not match the Hydra Labs release.","El motor descargado no coincide con la versión de Hydra Labs.");
   return binary;
 }
 let previousPixels, previousWidth, transferBuffer;
@@ -93,16 +94,19 @@ async function capture(directBoot) {
 }
 async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
   if(![1,2].includes(cores)||!diskSizes.includes(gib)||!Object.hasOwn(profiles,profile))
-    throw Error("Configuración no válida.");
+    throw notice("Invalid machine configuration.","Configuración no válida.");
   diagnostic=profile==="test";shown=true;
-  post("phase",{message:"Cargando QEMU…"});
+  post("phase",{message:"Loading QEMU…",es:"Cargando QEMU…"});
   const direct=profile==="linux" && bootMode!=="bios" ? await rayeBootFiles(iso) : null;
   const ram=guestRam(requestedRam,direct?2047:profiles[profile].ram);
   const names=["bios-256k.bin","vgabios-stdvga.bin","kvmvapic.bin",...(diagnostic?["probe.bin"]:[]),...(direct?["linuxboot_dma.bin"]:[])];
   const [binary,roms]=await Promise.all([getEngine(),Promise.all(names.map(name=>getFile(new URL("./rom/"+name,import.meta.url))))]);
+  // QEMU maps boot files with mmap. MEMFS needs real byte-backed files for these two images.
+  // The multi-gigabyte installation ISO stays file-backed and is read by sector.
+  const bootImages=direct ? await Promise.all([direct.kernel.arrayBuffer(),direct.initrd.arrayBuffer()]) : null;
   const memory=engineMemory(binary,ram);
   if(!diagnostic) {
-    if(!navigator.storage?.getDirectory) throw Error("Este navegador no ofrece discos locales persistentes.");
+    if(!navigator.storage?.getDirectory) throw notice("This browser does not support persistent local disks.","Este navegador no ofrece discos locales persistentes.");
     disk=await openDisk(profile,gib,!!iso);
   }
   const args=["-machine","pc","-accel","tcg,tb-size=32","-cpu","max","-smp",String(cores),...ramArgs(ram),"-L","/rom","-display","none","-vga","std","-nic","none",...(direct?["-chardev","ringbuf,id=bootlog,size=65536","-serial","chardev:bootlog"]:["-serial","none"]),"-monitor","none","-qmp","stdio","-usb","-device","usb-tablet"];
@@ -117,15 +121,15 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
   }
   let stderr="";
   const logError=line=>{lastError=String(line).slice(-500);console.warn("QEMU:",lastError);};
-  post("phase",{message:direct?"Cargando el kernel de Raye…":"Iniciando la BIOS…"});
+  post("phase",{message:direct?"Loading the Raye kernel…":"Starting BIOS…",es:direct?"Cargando el kernel de Raye…":"Iniciando la BIOS…"});
   monitor=new Monitor(async()=>{
     try {
       await monitor.command("qmp_capabilities",{},90000);
       clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib,ram});
       await capture(!!direct);
-    }catch(e){finish(Error(lastError||e.message));}
-  },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Apagando…"});});
-  bootTimer=setTimeout(()=>finish(Error(lastError || "QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);
+    }catch(e){finish(lastError?Error(lastError):e);}
+  },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Shutting down…",es:"Apagando…"});});
+  bootTimer=setTimeout(()=>finish(lastError?Error(lastError):notice("QEMU did not start its monitor. Try less memory or an up-to-date desktop browser.","QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);
   moduleInstance=await startQemu({
     wasmMemory:memory,wasmBinary:binary,arguments:args,pty:monitor,mainScriptUrlOrBlob:new URL("qemu.mjs",runtime).href,
     locateFile:name=>new URL(name,runtime).href,
@@ -138,7 +142,10 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
         } else fs.writeFile("/rom/"+name,roms[i]);
       });
       if(!diagnostic){disk.mount(fs);if(iso) attachIso(fs,iso);}
-      if(direct){attachIso(fs,direct.kernel,"/vmlinuz");attachIso(fs,direct.initrd,"/initrd");}
+      if(bootImages) {
+        fs.writeFile("/vmlinuz",new Uint8Array(bootImages[0]),{canOwn:true});
+        fs.writeFile("/initrd",new Uint8Array(bootImages[1]),{canOwn:true});
+      }
       const poll=mod.TTY.stream_ops.poll;
       mod.TTY.stream_ops.poll=(stream,timeout)=>monitor.readable?poll(stream,timeout):4;
     }],
@@ -148,7 +155,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
     },
     printErr:logError,
     onAbort:why=>finish(Error(lastError || String(why))),
-    onExit:code=>finish(code?Error(lastError||"QEMU terminó con error."):null)
+    onExit:code=>finish(code?(lastError?Error(lastError):notice("QEMU exited with an error.","QEMU terminó con error.")):null)
   });
 }
 self.onmessage=async({data})=>{

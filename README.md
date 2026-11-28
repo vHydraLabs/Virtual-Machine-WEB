@@ -6,6 +6,8 @@
 
 Hydra Labs emula una PC x86 en tu navegador con QEMU y WebAssembly. Tu equipo ejecuta la máquina. Si elegís una ISO, el navegador la lee directamente de tu dispositivo.
 
+La consola abre en inglés. Para ver los controles de esta guía, elegí **Español** en el selector de idioma.
+
 **Probala en un minuto**
 
 1. Abrí la consola y dejá seleccionado **Prueba de arranque**. El disquete de prueba viene incluido.
@@ -22,21 +24,21 @@ Si instalás el sistema, apagá la VM desde el invitado. En el siguiente arranqu
 
 ## English
 
-Hydra Labs runs an x86 PC in your browser using QEMU and WebAssembly. Your device does the emulation and reads any ISO you select locally. The console controls are labeled in Spanish.
+Hydra Labs runs an x86 PC in your browser using QEMU and WebAssembly. Your device does the emulation and reads any ISO you select locally. The console opens in English. The language menu also offers Spanish and remembers your choice in this browser.
 
 **Try the built-in boot disk**
 
-1. Open the console and leave **Prueba de arranque** (boot test) selected.
-2. Click **Encender máquina** (power on). The first boot downloads about 41 MB for the emulator.
+1. Open the console and leave **Boot test** selected.
+2. Click **Start machine**. The first boot downloads about 41 MB for the emulator.
 3. When you see `HYDRA BOOT OK`, click the guest screen and type a few characters.
 
 **Boot your own ISO**
 
-Under **Configuración**, choose **Linux x86** or your **Windows** version, then click **Elegir ISO local** to select a BIOS-bootable x86 image. Enter any whole number from 128 to 2047 MiB of RAM and choose one or two CPU cores, and a 2, 8, 16, 32 or 64 GiB virtual disk.
+Under **Settings**, choose **Linux x86** or your **Windows** version, then click **Choose local ISO** to select a BIOS-bootable x86 image. Enter any whole number from 128 to 2047 MiB of RAM and choose one or two CPU cores, and a 2, 8, 16, 32 or 64 GiB virtual disk.
 
-For **Raye Linux amd64**, leave RAM empty and use **Automático**. The VM loads the kernel and initrd from your ISO and requests 2047 MiB. Choose **Menú BIOS de la ISO** for the original GRUB menu. Each profile shows its own automatic RAM setting. Windows profiles from XP to 11 keep separate disks. Windows 11 requires 4 GB of RAM, Secure Boot-capable UEFI and TPM 2.0. Its experimental profile uses legacy BIOS with up to 2047 MiB of RAM.
+For **Raye Linux amd64**, leave RAM empty and use **Automatic**. The VM loads the kernel and initrd from your ISO and requests 2047 MiB. Choose **ISO boot menu (BIOS)** for the original GRUB menu. Each profile shows its own automatic RAM setting. Windows profiles from XP to 11 keep separate disks. Windows 11 requires 4 GB of RAM, Secure Boot-capable UEFI and TPM 2.0. Its experimental profile uses legacy BIOS with up to 2047 MiB of RAM.
 
-After installing an OS, shut it down from inside the guest. To boot it again, select the same profile, remove the ISO with **Quitar ISO**, and power on. The disk stays in that browser. Clearing site data erases it.
+After installing an OS, shut it down from inside the guest. To boot it again, select the same profile, remove the ISO with **Remove ISO**, and power on. The disk stays in that browser. Clearing site data erases it.
 
 ## Desarrollo local · Local development
 

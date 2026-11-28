@@ -64,18 +64,22 @@ function publishChanges({width,height,rgb,format="rgb"}) {
   self.postMessage({type:"frame",width,height,format,top,rows:bottom-top,buffer:transferBuffer},[transferBuffer]);
   transferBuffer=null;
 }
-async function capture(directBoot) {
-  let nextHeartbeat=0,nextSerial=0,serialTail="",stage=0;
+async function watchKernel() {
+  let tail="", stage=0;
+  while(active && stage<2) {
+    const chunk=await monitor.command("ringbuf-read",{device:"bootlog",size:65536},null);
+    if(!active) return;
+    tail+=chunk;
+    if(stage===0 && tail.includes("Linux version ")) {stage=1;post("kernel",{stage:"linux"});}
+    if(/Run \/init as init process|systemd\[1\]/.test(tail)) {stage=2;post("kernel",{stage:"userspace"});}
+    tail=tail.slice(-256);
+    if(stage<2) await wait(1000);
+  }
+}
+async function capture() {
+  let nextHeartbeat=0;
   const display=new VgaDisplay(moduleInstance,monitor);
   while(active) {
-    if(directBoot && stage<2 && performance.now()>=nextSerial) {
-      nextSerial=performance.now()+1000;
-      const chunk=await monitor.command("ringbuf-read",{device:"bootlog",size:65536});
-      serialTail+=chunk;
-      if(stage<1 && serialTail.includes("Linux version ")) {stage=1;post("kernel",{stage:"linux"});}
-      if(stage<2 && /Run \/init as init process|systemd\[1\]/.test(serialTail)) {stage=2;post("kernel",{stage:"userspace"});}
-      serialTail=serialTail.slice(-256);
-    }
     if(shown&&!frameInFlight) {
       const frame=await display.getFrame();
       if (!active) return;
@@ -130,7 +134,8 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
     try {
       await monitor.command("qmp_capabilities",{},90000);
       clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib,ram});
-      await capture(!!direct);
+      if(direct) watchKernel().catch(error=>console.warn("Guest serial:",error.message));
+      await capture();
     }catch(e){finish(lastError?Error(lastError):e);}
   },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Shutting down…",es:"Apagando…"});});
   bootTimer=setTimeout(()=>finish(lastError?Error(lastError):notice("QEMU did not start its monitor. Try less memory or an up-to-date desktop browser.","QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);
@@ -171,5 +176,10 @@ self.onmessage=async({data})=>{
     if(!active)return;
     if(data.type==="power")await monitor.command("system_powerdown");
     if(data.type==="input")await monitor.command("input-send-event",{events:data.events});
-  }catch(e){finish(e);}
+  }catch(e){
+    if (active && (data.type==="power" || data.type==="input")) {
+      post("controlError",{message:e.message,es:e.es});return;
+    }
+    finish(e);
+  }
 };

@@ -12,13 +12,13 @@ export class VgaDisplay {
     this.module=module; this.monitor=monitor; this.nextProbe=0; this.nextMode=0; this.state="waiting";
   }
   async hostAddress(physical) {
-    const line=await this.monitor.command("human-monitor-command",{"command-line":"gpa2hva 0x"+physical.toString(16)});
+    const line=await this.monitor.command("human-monitor-command",{"command-line":"gpa2hva 0x"+physical.toString(16)},null);
     const match=/\bis (0x[0-9a-f]+)\s*$/i.exec(line);
     if (!match) throw notice("QEMU could not map video memory.","QEMU no pudo mapear la memoria de video.");
     return Number(match[1]);
   }
   async discover() {
-    const pci=await this.monitor.command("query-pci");
+    const pci=await this.monitor.command("query-pci",{},null);
     const vga=pci.flatMap(bus=>bus.devices).find(d=>d.class_info.class===0x300);
     const fb=vga?.regions.find(r=>r.bar===0),regs=vga?.regions.find(r=>r.bar===2);
     if (!fb || !regs || fb.address<=0 || regs.address<=0) return;
@@ -36,7 +36,7 @@ export class VgaDisplay {
     }
     if (now>=this.nextMode) {
       this.nextMode=now+200;
-      await this.monitor.command("pmemsave",{val:this.registerAddress,size:20,filename:"/vbe.reg"});
+      await this.monitor.command("pmemsave",{val:this.registerAddress,size:20,filename:"/vbe.reg"},null);
       this.mode=this.module.FS.readFile("/vbe.reg");
     }
     const heap=this.module.HEAPU8, mode=this.mode;

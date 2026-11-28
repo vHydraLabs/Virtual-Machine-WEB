@@ -18,8 +18,9 @@ const {chromium}=require("playwright");
           if(name==="ringbuf-read" && result)console.warn("Guest serial",result);
           if(name==="ringbuf-read" && Date.now()>next) {
             next=Date.now()+30000;
-            const regs=await command.call(this,"human-monitor-command",{"command-line":"info registers"});
-            console.warn("Guest CPU",regs.split("\n").slice(0,9).join(" "));
+            command.call(this,"human-monitor-command",{"command-line":"info registers"},null).then(regs=>{
+              console.warn("Guest CPU",regs.split("\n").slice(0,9).join(" "));
+            }).catch(console.warn);
           }
           return result;
         };

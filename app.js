@@ -77,6 +77,8 @@ el("start").onclick = async () => {
       if (vm !== worker) return;
       switch (data.type) {
         case "error": stop(data.message,data.es); return;
+        case "controlError":
+          currentError=[data.message,data.es];el("error").textContent=text(...currentError);return;
         case "off": stop(); return;
         case "phase": status(data.message,data.es); return;
         case "running":

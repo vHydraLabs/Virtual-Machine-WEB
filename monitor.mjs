@@ -32,7 +32,7 @@ export class Monitor {
   command(name,args={},timeout=15000) {
     const id=++this.sequence;
     return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{this.pending.delete(id);reject(notice(`QEMU stopped responding to ${name}.`,`QEMU dejó de responder a ${name}.`));},timeout);
+      const timer=timeout==null ? null : setTimeout(()=>{this.pending.delete(id);reject(notice(`QEMU stopped responding to ${name}.`,`QEMU dejó de responder a ${name}.`));},timeout);
       this.pending.set(id,{resolve,reject,timer});
       this.bytes.push(...this.encoder.encode(JSON.stringify({execute:name,arguments:args,id})+"\n"));
       for(const notify of this.listeners) notify();

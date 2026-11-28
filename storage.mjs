@@ -1,3 +1,4 @@
+import {diskSizes} from "./profiles.mjs";
 const GiB=1024**3;
 export function mountFile(fs,path,size,read,write) {
   fs.writeFile(path,new Uint8Array(0));
@@ -46,7 +47,7 @@ export async function openDisk(profile,gib,allowCreate) {
       if(handle.read(header,{at:0})!==8 || view.getUint32(0)!==magic) throw Error("El disco local no tiene un formato válido.");
       gib=view.getUint32(4);
     }
-    if (![2,8,16].includes(gib)) throw Error("Capacidad de disco desconocida.");
+    if (!diskSizes.includes(gib)) throw Error("Capacidad de disco desconocida.");
     return {gib, handle, mount(fs) {
       mountFile(fs,"/disk.raw",gib*GiB,(out,pos)=>{
         // Some browsers require non-shared typed arrays in the OPFS API.

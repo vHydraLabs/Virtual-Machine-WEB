@@ -1,3 +1,4 @@
+import {profiles,detectProfile} from "./profiles.mjs";
 import {guestRam} from "./memory.mjs";
 
 const el = id => document.getElementById(id);
@@ -8,6 +9,9 @@ const keysDown = new Set(), buttonsDown = new Set();
 function update() {
   const test = el("profile").value === "test";
   for (const id of settings) el(id).disabled = !!worker || (id === "disk" && test);
+  const profile=el("profile").value;
+  el("ramNote").textContent="RAM de 128 a 3072 MiB. Auto usa "+profiles[profile].ram+" MiB"+(profile==="linux"?" o 3072 MiB para el arranque directo de Raye.":".");
+  el("win11Note").hidden=profile!=="win11";
   el("bootChoice").hidden = el("profile").value !== "linux";
   el("start").disabled = !ready || !!worker;
   el("force").disabled = !worker;
@@ -95,14 +99,23 @@ el("force").onclick = () => {
     if (running) worker.postMessage({type:"force"}); else stop();
   }
 };
+function applyProfile() {
+  const defaults=profiles[el("profile").value];
+  el("cores").value=String(defaults.cores);
+  el("disk").value=String(defaults.disk);
+}
 el("profile").onchange = () => {
+  applyProfile();
   if (el("profile").value === "test") el("clear").click();
   update();
 };
 el("choose").onclick = () => el("iso").click();
 el("iso").onchange = () => {
   const file = el("iso").files[0];
-  if (file && el("profile").value === "test") el("profile").value = /windows|winxp/i.test(file.name) ? "xp" : "linux";
+  if (file && el("profile").value === "test") {
+    el("profile").value=detectProfile(file.name);
+    applyProfile();
+  }
   el("isoName").textContent = file?.name || "Ninguna seleccionada"; el("clear").hidden = !file; update();
 };
 el("clear").onclick = () => {el("iso").value = ""; el("iso").onchange();};

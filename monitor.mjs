@@ -28,10 +28,10 @@ export class Monitor {
       if(reply.error) request.reject(Error(reply.error.desc));else request.resolve(reply.return);
     }
   }
-  command(name,args={}) {
+  command(name,args={},timeout=15000) {
     const id=++this.sequence;
     return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{this.pending.delete(id);reject(Error("QEMU dejó de responder a "+name+"."));},15000);
+      const timer=setTimeout(()=>{this.pending.delete(id);reject(Error("QEMU dejó de responder a "+name+"."));},timeout);
       this.pending.set(id,{resolve,reject,timer});
       this.bytes.push(...this.encoder.encode(JSON.stringify({execute:name,arguments:args,id})+"\n"));
       for(const notify of this.listeners) notify();

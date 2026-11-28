@@ -11,8 +11,8 @@ export function guestRam(value, fallback) {
 // The upstream digest is verified before this function runs. The heap never grows
 // while QEMU is running, so its pthreads and generated TCG modules share stable views.
 export function engineMemory(binary,ram) {
-  const mib=1024*1024, baseline=2300;
-  const heapMiB=Math.max(baseline,ram+640);
+  const baseline=2300;
+  const heapMiB=ram>2300 ? ram+960 : Math.max(baseline,ram+640);
   if (heapMiB>baseline) {
     const original=baseline*16, pages=heapMiB*16;
     const leb3=n=>[(n&127)|128,((n>>7)&127)|128,n>>14];

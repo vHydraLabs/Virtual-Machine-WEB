@@ -3,6 +3,7 @@ import {Monitor} from "./monitor.mjs";
 import {attachIso,openDisk} from "./storage.mjs";
 
 import {rayeBootFiles} from "./iso-boot.mjs";
+import {profiles,diskSizes} from "./profiles.mjs";
 import {guestRam,engineMemory,ramArgs} from "./memory.mjs";
 import {VgaDisplay} from "./vga.mjs";
 
@@ -82,12 +83,12 @@ async function capture() {
   }
 }
 async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
-  if(![1,2].includes(cores)||![2,8,16].includes(gib)||!["test","linux","xp"].includes(profile))
+  if(![1,2].includes(cores)||!diskSizes.includes(gib)||!Object.hasOwn(profiles,profile))
     throw Error("Configuración no válida.");
   diagnostic=profile==="test";shown=true;
   post("phase",{message:"Cargando QEMU…"});
   const direct=profile==="linux" && bootMode!=="bios" ? await rayeBootFiles(iso) : null;
-  const ram=guestRam(requestedRam,direct?3072:512);
+  const ram=guestRam(requestedRam,direct?3072:profiles[profile].ram);
   const names=["bios-256k.bin","vgabios-stdvga.bin","kvmvapic.bin",...(diagnostic?["probe.bin"]:[]),...(direct?["linuxboot_dma.bin"]:[])];
   const [binary,roms]=await Promise.all([getEngine(),Promise.all(names.map(name=>getFile(new URL("./rom/"+name,import.meta.url))))]);
   const memory=engineMemory(binary,ram);
@@ -105,13 +106,15 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
       args.push("-kernel","/vmlinuz","-initrd","/initrd","-append","boot=casper noprompt nopersistent raye.try nomodeset vga=0x318 ---");
     }
   }
+  let stderr="";
+  const logError=line=>{lastError=String(line).slice(-500);console.warn("QEMU:",lastError);};
   post("phase",{message:direct?"Cargando el kernel de Raye…":"Iniciando la BIOS…"});
   monitor=new Monitor(async()=>{
     try {
-      await monitor.command("qmp_capabilities");
+      await monitor.command("qmp_capabilities",{},90000);
       clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib,ram});
       await capture();
-    }catch(e){finish(e);}
+    }catch(e){finish(Error(lastError||e.message));}
   },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Apagando…"});});
   bootTimer=setTimeout(()=>finish(Error(lastError || "QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);
   moduleInstance=await startQemu({
@@ -130,7 +133,11 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
       const poll=mod.TTY.stream_ops.poll;
       mod.TTY.stream_ops.poll=(stream,timeout)=>monitor.readable?poll(stream,timeout):4;
     }],
-    printErr:text=>{lastError=String(text).slice(-320);},
+    stderr:byte=>{
+      if(byte===10){if(stderr)logError(stderr);stderr="";}
+      else if(Number.isInteger(byte))stderr=(stderr+String.fromCharCode(byte)).slice(-500);
+    },
+    printErr:logError,
     onAbort:why=>finish(Error(lastError || String(why))),
     onExit:code=>finish(code?Error(lastError||"QEMU terminó con error."):null)
   });

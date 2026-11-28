@@ -61,13 +61,14 @@ async function prepare() {
 el("start").onclick = async () => {
   if (!ready || worker) return;
   try {
+    currentError=[]; el("error").textContent="";
     const ram = el("ram");
     if (ram.validity.badInput) throw notice("Enter memory as a whole number of MiB.","Escribí la memoria en MiB enteros.");
     const requestedRam = ram.value === "" ? null : guestRam(ram.valueAsNumber,512);
     const {createVideo} = await import("./video.mjs");
     video ??= createVideo(el("screen"));
     if (worker) return;
-    currentError=[]; el("error").textContent = ""; document.body.dataset.booted = "false"; document.body.dataset.probeTail = ""; document.body.dataset.kernelStage = "";
+    document.body.dataset.booted = "false"; document.body.dataset.probeTail = ""; document.body.dataset.kernelStage = "";
     const vm = worker = new Worker(new URL("./vm.mjs",import.meta.url),{type:"module"});
     vm.onerror = e => {if (worker === vm) stop(e.message || "The QEMU worker failed.",e.message || "Falló el worker de QEMU.");};
     vm.onmessage = ({data}) => {

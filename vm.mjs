@@ -2,6 +2,8 @@ import startQemu from "./runtime/qemu.mjs";
 import {Monitor} from "./monitor.mjs";
 import {attachIso,openDisk} from "./storage.mjs";
 
+import {rayeBootFiles} from "./iso-boot.mjs";
+import {guestRam,engineMemory,ramArgs} from "./memory.mjs";
 import {VgaDisplay} from "./vga.mjs";
 
 const runtime=new URL("./runtime/",import.meta.url);
@@ -79,35 +81,41 @@ async function capture() {
     await wait(shown?16:200);
   }
 }
-async function boot({profile,ram,cores,gib,iso}) {
-  if(![128,512,1024,1536].includes(ram)||![1,2].includes(cores)||![2,8,16].includes(gib)||!["test","linux","xp"].includes(profile))
+async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
+  if(![1,2].includes(cores)||![2,8,16].includes(gib)||!["test","linux","xp"].includes(profile))
     throw Error("Configuración no válida.");
   diagnostic=profile==="test";shown=true;
   post("phase",{message:"Cargando QEMU…"});
-  const names=["bios-256k.bin","vgabios-stdvga.bin","kvmvapic.bin",...(diagnostic?["probe.bin"]:[])];
+  const direct=profile==="linux" && bootMode!=="bios" ? await rayeBootFiles(iso) : null;
+  const ram=guestRam(requestedRam,direct?3072:512);
+  const names=["bios-256k.bin","vgabios-stdvga.bin","kvmvapic.bin",...(diagnostic?["probe.bin"]:[]),...(direct?["linuxboot_dma.bin"]:[])];
   const [binary,roms]=await Promise.all([getEngine(),Promise.all(names.map(name=>getFile(new URL("./rom/"+name,import.meta.url))))]);
+  const memory=engineMemory(binary,ram);
   if(!diagnostic) {
     if(!navigator.storage?.getDirectory) throw Error("Este navegador no ofrece discos locales persistentes.");
     disk=await openDisk(profile,gib,!!iso);
   }
-  const args=["-machine","pc","-accel","tcg,tb-size=32","-cpu","max","-smp",String(cores),"-m",String(ram),"-L","/rom","-display","none","-vga","std","-nic","none","-serial","none","-monitor","none","-qmp","stdio","-usb","-device","usb-tablet"];
+  const args=["-machine","pc","-accel","tcg,tb-size=32","-cpu","max","-smp",String(cores),...ramArgs(ram),"-L","/rom","-display","none","-vga","std","-nic","none","-serial","none","-monitor","none","-qmp","stdio","-usb","-device","usb-tablet"];
   if(diagnostic) args.push("-drive","file=/rom/probe.img,if=floppy,format=raw,readonly=on","-boot","order=a","-debugcon","file:/probe.log");
   else {
     args.push("-drive","file=/disk.raw,format=raw,if=ide,index=0");
-    if(iso) args.push("-drive","file=/cd.iso,format=raw,media=cdrom,if=ide,index=2,readonly=on","-boot","order=c,once=d");
+    if(iso) args.push("-drive","file=/cd.iso,format=raw,media=cdrom,if=ide,index=2,readonly=on","-boot",direct?"order=c":"order=c,once=d");
     else args.push("-boot","order=c");
+    if(direct) {
+      args.push("-kernel","/vmlinuz","-initrd","/initrd","-append","boot=casper noprompt nopersistent raye.try nomodeset vga=0x318 ---");
+    }
   }
-  post("phase",{message:"Iniciando la BIOS…"});
+  post("phase",{message:direct?"Cargando el kernel de Raye…":"Iniciando la BIOS…"});
   monitor=new Monitor(async()=>{
     try {
       await monitor.command("qmp_capabilities");
-      clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib});
+      clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib,ram});
       await capture();
     }catch(e){finish(e);}
   },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Apagando…"});});
   bootTimer=setTimeout(()=>finish(Error(lastError || "QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);
   moduleInstance=await startQemu({
-    wasmBinary:binary,arguments:args,pty:monitor,mainScriptUrlOrBlob:new URL("qemu.mjs",runtime).href,
+    wasmMemory:memory,wasmBinary:binary,arguments:args,pty:monitor,mainScriptUrlOrBlob:new URL("qemu.mjs",runtime).href,
     locateFile:name=>new URL(name,runtime).href,
     preRun:[mod=>{
       moduleInstance=mod;
@@ -118,6 +126,7 @@ async function boot({profile,ram,cores,gib,iso}) {
         } else fs.writeFile("/rom/"+name,roms[i]);
       });
       if(!diagnostic){disk.mount(fs);if(iso) attachIso(fs,iso);}
+      if(direct){attachIso(fs,direct.kernel,"/vmlinuz");attachIso(fs,direct.initrd,"/initrd");}
       const poll=mod.TTY.stream_ops.poll;
       mod.TTY.stream_ops.poll=(stream,timeout)=>monitor.readable?poll(stream,timeout):4;
     }],

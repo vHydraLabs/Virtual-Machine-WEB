@@ -1,11 +1,14 @@
+import {guestRam} from "./memory.mjs";
+
 const el = id => document.getElementById(id);
 const status = text => { el("status").textContent = text; };
 let ready = false, worker, running = false, video, frames = 0;
-const settings = ["profile", "ram", "cores", "disk", "choose", "clear"];
+const settings = ["profile", "ram", "cores", "disk", "choose", "clear", "bootMode"];
 const keysDown = new Set(), buttonsDown = new Set();
 function update() {
   const test = el("profile").value === "test";
   for (const id of settings) el(id).disabled = !!worker || (id === "disk" && test);
+  el("bootChoice").hidden = el("profile").value !== "linux";
   el("start").disabled = !ready || !!worker;
   el("force").disabled = !worker;
   el("cad").disabled = el("power").disabled = !running;
@@ -44,6 +47,9 @@ async function prepare() {
 el("start").onclick = async () => {
   if (!ready || worker) return;
   try {
+    const ram = el("ram");
+    if (ram.validity.badInput) throw Error("Escribí la memoria en MiB enteros.");
+    const requestedRam = ram.value === "" ? null : guestRam(ram.valueAsNumber,512);
     const {createVideo} = await import("./video.mjs");
     video ??= createVideo(el("screen"));
     if (worker) return;
@@ -57,7 +63,7 @@ el("start").onclick = async () => {
         case "off": stop(); return;
         case "phase": status(data.message); return;
         case "running":
-          running = true; status("Encendida"); update();
+          running = true; status("Encendida · "+data.ram+" MiB"); update();
           if (data.gib) el("disk").value = String(data.gib);
           el("viewport").focus(); return;
         case "booted": document.body.dataset.booted = "true"; return;
@@ -72,7 +78,7 @@ el("start").onclick = async () => {
       }
     };
     status("Preparando…"); update();
-    vm.postMessage({type:"start", profile:el("profile").value, ram:+el("ram").value,
+    vm.postMessage({type:"start", profile:el("profile").value, ram:requestedRam, bootMode:el("bootMode").value,
       cores:+el("cores").value, gib:+el("disk").value, iso:el("iso").files[0]});
   } catch (error) {stop(error.message);}
 };

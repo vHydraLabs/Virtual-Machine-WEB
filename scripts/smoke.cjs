@@ -7,6 +7,7 @@ const {chromium} = require("playwright");
     page.on("pageerror", err => console.error(err));
     await page.goto("http://127.0.0.1:8181/Virtual-Machine-WEB/");
     await page.waitForSelector("#start:enabled");
+    await page.locator("#ram").fill("1793");
     await page.click("#start");
     await page.waitForFunction(() => document.body.dataset.booted === "true" || document.querySelector("#error").textContent, null,{timeout:150000});
     const error = await page.locator("#error").textContent();
@@ -30,6 +31,7 @@ const {chromium} = require("playwright");
     if (process.env.HYDRA_TEST_ISO) {
       await page.locator("#iso").setInputFiles(process.env.HYDRA_TEST_ISO);
       await page.locator("#disk").selectOption("2");
+      await page.locator("#ram").fill("3072");
       for (const medium of ["ISO local","disco persistente"]) {
         await page.click("#start");
         await page.waitForFunction(() => {

@@ -18,9 +18,9 @@ export function mountFile(fs,path,size,read,write) {
     }
   };
 }
-export function attachIso(fs,file) {
+export function attachIso(fs,file,path="/cd.iso") {
   const reader=new FileReaderSync();
-  mountFile(fs,"/cd.iso",file.size,(out,at)=>{
+  mountFile(fs,path,file.size,(out,at)=>{
     out.set(new Uint8Array(reader.readAsArrayBuffer(file.slice(at,at+out.length))));
   });
 }

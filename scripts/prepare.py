@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[1]
 output = root / "dist"
 output.mkdir(exist_ok=True)
 for entry in ["index.html", "creditos.html", "style.css", "app.js", "isolation-sw.js",
-              "vm.mjs", "vga.mjs", "video.mjs", "monitor.mjs", "storage.mjs", "_headers", ".nojekyll"]:
+              "vm.mjs", "memory.mjs", "iso-boot.mjs", "vga.mjs", "video.mjs", "monitor.mjs", "storage.mjs", "_headers", ".nojekyll"]:
     shutil.copy2(root / entry, output / entry)
 for directory in ["runtime", "rom", "licenses"]:
     shutil.copytree(root / directory, output / directory, dirs_exist_ok=True)

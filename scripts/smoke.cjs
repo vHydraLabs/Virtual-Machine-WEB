@@ -1,8 +1,8 @@
 const {chromium} = require("playwright");
 (async () => {
-  const browser = await chromium.launch({args:["--enable-unsafe-swiftshader"]});
+  const browser = await chromium.launch({executablePath:process.env.CHROME_BIN,args:["--enable-unsafe-swiftshader"]});
+  const page = await browser.newPage();
   try {
-    const page = await browser.newPage();
     page.on("console", msg => console.log("browser:", msg.text()));
     page.on("pageerror", err => console.error(err));
     await page.goto("http://127.0.0.1:8181/Virtual-Machine-WEB/");
@@ -11,6 +11,7 @@ const {chromium} = require("playwright");
     await page.waitForFunction(() => document.body.dataset.booted === "true" || document.querySelector("#error").textContent, null,{timeout:150000});
     const error = await page.locator("#error").textContent();
     if (error) throw Error(error);
+    console.log("BIOS arrancada");
     await page.waitForSelector("#screen:visible");
     await page.locator("#viewport").focus();
     await page.keyboard.press("x");
@@ -26,5 +27,11 @@ const {chromium} = require("playwright");
     page.on("dialog", dlg => dlg.accept());
     await page.click("#force");
     await page.waitForFunction(() => document.body.dataset.running === "false");
+  } catch (error) {
+    console.error(await page.evaluate(() => ({
+      status:document.querySelector("#status")?.textContent, error:document.querySelector("#error")?.textContent,
+      isolated:crossOriginIsolated, probe:document.body.dataset.probeTail
+    })).catch(() => ({})));
+    throw error;
   } finally {await browser.close();}
 })().catch(err => {console.error(err);process.exitCode=1;});

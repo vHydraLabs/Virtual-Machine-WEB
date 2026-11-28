@@ -45,15 +45,28 @@ async function getEngine() {
     throw notice("The downloaded emulator does not match the Hydra Labs release.","El motor descargado no coincide con la versión de Hydra Labs.");
   return binary;
 }
-let previousPixels, previousWidth, previousFormat, transferBuffer;
+let previousPixels, previousWords, liveWords, previousWidth, previousFormat, transferBuffer;
 function publishChanges({width,height,rgb,format="rgb"}) {
   let first=0, end=rgb.length;
   if (previousWidth===width && previousFormat===format && previousPixels?.length===end) {
-    while(first<end && rgb[first]===previousPixels[first]) first++;
-    if(first===end) return;
-    while(end>first && rgb[end-1]===previousPixels[end-1]) end--;
+    // Scan four bytes at once on aligned framebuffers. The upload covers whole rows.
+    if (previousWords && rgb.byteOffset%4===0) {
+      if (!liveWords || liveWords.buffer!==rgb.buffer || liveWords.byteOffset!==rgb.byteOffset || liveWords.byteLength!==end)
+        liveWords=new Uint32Array(rgb.buffer,rgb.byteOffset,end/4);
+      let head=0,tail=liveWords.length;
+      while(head<tail && liveWords[head]===previousWords[head]) head++;
+      if(head===tail) return;
+      while(tail>head && liveWords[tail-1]===previousWords[tail-1]) tail--;
+      first=head*4; end=tail*4;
+    } else {
+      while(first<end && rgb[first]===previousPixels[first]) first++;
+      if(first===end) return;
+      while(end>first && rgb[end-1]===previousPixels[end-1]) end--;
+    }
   } else {
-    previousPixels=new Uint8Array(end); previousWidth=width; previousFormat=format;
+    previousPixels=new Uint8Array(end);
+    previousWords=end%4===0 ? new Uint32Array(previousPixels.buffer) : null;
+    previousWidth=width; previousFormat=format;
   }
   const stride=width*(format==="bgrx"?4:3), top=Math.floor(first/stride), bottom=Math.ceil(end/stride);
   const strip=rgb.subarray(top*stride,bottom*stride);

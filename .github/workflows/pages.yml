@@ -21,6 +21,11 @@ jobs:
       - name: Verificar el arranque y el teclado en Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
+          if ! command -v xorriso >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y xorriso; fi
+          mkdir -p "$RUNNER_TEMP/cd"
+          python3 scripts/test-media.py "$RUNNER_TEMP/cd/boot.bin"
+          export HYDRA_TEST_ISO="$RUNNER_TEMP/probe.iso"
+          xorriso -as mkisofs -quiet -b boot.bin -no-emul-boot -boot-load-size 1 -o "$HYDRA_TEST_ISO" "$RUNNER_TEMP/cd"
           export CHROME_BIN="$(command -v google-chrome)"
           mkdir -p "$RUNNER_TEMP/web"
           ln -s "$PWD/public" "$RUNNER_TEMP/web/Virtual-Machine-WEB"
@@ -44,3 +49,10 @@ jobs:
       - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verificar la consola pública
+        env:
+          PUBLIC_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          curl --fail --location --retry 6 --retry-all-errors --retry-delay 5 "$PUBLIC_URL" -o "$RUNNER_TEMP/console.html"
+          grep -F 'id="start"' "$RUNNER_TEMP/console.html"
+          curl --fail --head "${PUBLIC_URL%/}/runtime/qemu-system-x86_64.wasm"

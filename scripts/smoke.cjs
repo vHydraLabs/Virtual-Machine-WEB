@@ -27,6 +27,29 @@ const {chromium} = require("playwright");
     page.on("dialog", dlg => dlg.accept());
     await page.click("#force");
     await page.waitForFunction(() => document.body.dataset.running === "false");
+    if (process.env.HYDRA_TEST_ISO) {
+      await page.locator("#iso").setInputFiles(process.env.HYDRA_TEST_ISO);
+      await page.locator("#disk").selectOption("2");
+      for (const medium of ["ISO local","disco persistente"]) {
+        await page.click("#start");
+        await page.waitForFunction(() => {
+          const screen=document.querySelector("#screen");
+          return (!screen.hidden && screen.width===1024 && screen.height===768) || document.querySelector("#error").textContent;
+        },null,{timeout:120000});
+        const fault=await page.locator("#error").textContent();
+        if (fault) throw Error(fault);
+        await page.waitForFunction(() => {
+          const ctx=document.createElement("canvas").getContext("2d");
+          ctx.drawImage(document.querySelector("#screen"),0,0);
+          const pixel=ctx.getImageData(0,0,1,1).data;
+          return Math.min(pixel[0],pixel[1],pixel[2])>230;
+        });
+        console.log("Arranque gráfico 1024 × 768 desde "+medium);
+        await page.click("#force");
+        await page.waitForFunction(() => document.body.dataset.running === "false");
+        if (medium==="ISO local") await page.click("#clear");
+      }
+    }
   } catch (error) {
     console.error(await page.evaluate(() => ({
       status:document.querySelector("#status")?.textContent, error:document.querySelector("#error")?.textContent,

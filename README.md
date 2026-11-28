@@ -1,17 +1,52 @@
-# Hydra Labs · Consola virtual
+# Hydra Labs · Web VM
 
-QEMU x86 en WebAssembly corre en el navegador del visitante. La prueba integrada arranca un disquete de diagnóstico sin descargar ningún sistema operativo. Para Windows XP o Linux, elegí una ISO x86 de arranque BIOS. El disco persiste en el almacenamiento local del navegador. El motor descarga unos 41 MB. El máximo configurable del invitado en esta compilación es 1536 MiB.
+[**Abrir la consola · Launch the VM**](https://vhydralabs.github.io/Virtual-Machine-WEB/) · [English instructions](#english)
 
-## Publicar en GitHub Pages
+## Español
 
-En Settings → Pages → Build and deployment, elegí GitHub Actions. El archivo index.html está en la raíz del repositorio. El workflow de main descarga y verifica el motor, arranca la máquina de diagnóstico en Chromium, comprueba video y teclado y publica si la prueba pasa. Bajo este repositorio la dirección esperada es https://vhydralabs.github.io/Virtual-Machine-WEB/.
+Hydra Labs emula una PC x86 en tu navegador con QEMU y WebAssembly. Tu equipo ejecuta la máquina. Si elegís una ISO, el navegador la lee directamente de tu dispositivo.
 
-## Ejecutar en tu equipo
+**Probala en un minuto**
 
-Desde la carpeta del repositorio, ejecutá `python3 scripts/prepare.py` y luego `python3 -m http.server 8181 --directory dist`. Abrí http://localhost:8181/. El primer acceso puede recargar la página una vez para habilitar los hilos de WebAssembly mediante un service worker. Las ISO y los discos se leen en el equipo que abre la consola.
+1. Abrí la consola y dejá seleccionado **Prueba de arranque**. El disquete de prueba viene incluido.
+2. Tocá **Encender máquina**. En el primer arranque se descargan unos 41 MB del motor.
+3. Cuando veas `HYDRA BOOT OK`, hacé clic en la pantalla y escribí algo para probar el teclado.
 
-## Video y rendimiento
+**Arrancá tu propia ISO**
 
-El worker lee la VRAM de la VGA estándar en la memoria compartida de QEMU. Admite texto BIOS y modos VBE de 15, 16, 24 y 32 bits. Compara los cuadros y transfiere solo las filas modificadas a WebGL 2 o Canvas 2D. El contador mide actualizaciones de imagen por segundo.
+En **Configuración**, elegí **Linux x86** o **Windows XP** y tocá **Elegir ISO local**. Usá una imagen x86 que arranque con BIOS. Podés asignar 128, 512, 1024 o 1536 MiB de RAM, uno o dos núcleos y un disco de 2, 8 o 16 GiB.
 
-Los créditos del motor y firmware están en creditos.html. El script scripts/firmware-test.py reconstruye el sector de arranque de diagnóstico.
+Si instalás el sistema, apagá la VM desde el invitado. En el siguiente arranque elegí el mismo perfil, quitá la ISO y encendé la máquina. El disco se conserva en ese navegador. Si borrás los datos del sitio, también se borra el disco.
+
+## English
+
+Hydra Labs runs an x86 PC in your browser using QEMU and WebAssembly. Your device does the emulation and reads any ISO you select locally. The console controls are labeled in Spanish.
+
+**Try the built-in boot disk**
+
+1. Open the console and leave **Prueba de arranque** (boot test) selected.
+2. Click **Encender máquina** (power on). The first boot downloads about 41 MB for the emulator.
+3. When you see `HYDRA BOOT OK`, click the guest screen and type a few characters.
+
+**Boot your own ISO**
+
+Under **Configuración**, choose **Linux x86** or **Windows XP**, then click **Elegir ISO local** to select a BIOS-bootable x86 image. Choose 128, 512, 1024 or 1536 MiB of RAM, one or two CPU cores, and a 2, 8 or 16 GiB virtual disk.
+
+After installing an OS, shut it down from inside the guest. To boot it again, select the same profile, remove the ISO with **Quitar ISO**, and power on. The disk stays in that browser. Clearing site data erases it.
+
+## Desarrollo local · Local development
+
+Desde la raíz del repositorio / From the repository root:
+
+```sh
+python3 scripts/prepare.py
+python3 -m http.server 8181 --directory dist
+```
+
+[localhost:8181](http://localhost:8181/)
+
+GitHub Actions prueba el arranque, la pantalla y el teclado en Chrome antes de publicar en GitHub Pages. / GitHub Actions checks boot, display and keyboard input in Chrome before deploying to GitHub Pages.
+
+[Pruebas y despliegues · Builds and deployments](https://github.com/vHydraLabs/Virtual-Machine-WEB/actions/workflows/pages.yml) · [Motor y licencias · Engine credits and licenses](https://vhydralabs.github.io/Virtual-Machine-WEB/creditos.html)
+
+Hecho por Hydra Labs.

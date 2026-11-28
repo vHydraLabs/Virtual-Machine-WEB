@@ -1,0 +1,21 @@
+name: Test the local QEMU launcher on Apple Silicon
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mac/**'
+      - 'scripts/package_mac.py'
+      - 'scripts/smoke_native.py'
+      - '.github/workflows/mac.yml'
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install qemu swtpm
+      - run: python3 scripts/package_mac.py "$RUNNER_TEMP/hydra.zip"
+      - run: python3 scripts/smoke_native.py "$RUNNER_TEMP/hydra.zip"

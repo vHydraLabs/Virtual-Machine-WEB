@@ -1,6 +1,8 @@
 """Fetch the upstream QEMU WebAssembly binary pinned by its Git object ID."""
 import hashlib
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 import urllib.request
 
@@ -10,7 +12,7 @@ name = "qemu-system-x86_64.wasm"
 root = Path(__file__).resolve().parents[1]
 output = root / "dist"
 output.mkdir(exist_ok=True)
-for entry in ["index.html", "creditos.html", "style.css", "app.js", "isolation-sw.js",
+for entry in ["mac.html", "index.html", "creditos.html", "style.css", "app.js", "isolation-sw.js",
               "vm.mjs", "memory.mjs", "iso-boot.mjs", "profiles.mjs", "locale.mjs", "credits.mjs", "vga.mjs", "video.mjs", "monitor.mjs", "storage.mjs", "_headers", ".nojekyll"]:
     shutil.copy2(root / entry, output / entry)
 for directory in ["runtime", "rom", "licenses"]:
@@ -31,3 +33,5 @@ if not target.exists() or not valid(target.read_bytes()):
     if not valid(data):
         raise ValueError("El motor descargado no coincide con el binario fijado")
     target.write_bytes(data)
+
+subprocess.run([sys.executable,str(root/"scripts/package_mac.py")],check=True)

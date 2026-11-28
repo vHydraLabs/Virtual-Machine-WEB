@@ -14,6 +14,8 @@ La consola abre en inglés. Para ver los controles de esta guía, elegí **Espa�
 2. Tocá **Encender máquina**. En el primer arranque se descargan unos 41 MB del motor.
 3. Cuando veas `HYDRA BOOT OK`, hacé clic en la pantalla y escribí algo para probar el teclado.
 
+Para asignar 4 u 8 GiB al invitado en una Mac, usá el lanzador local. [QEMU en tu Mac](https://vhydralabs.github.io/Virtual-Machine-WEB/mac.html)
+
 **Arrancá tu propia ISO**
 
 En **Configuración**, elegí **Linux x86** o la versión de **Windows** y tocá **Elegir ISO local**. Usá una imagen x86 que arranque con BIOS. Podés escribir cualquier cantidad entera de RAM entre 128 y 2047 MiB y elegir, uno o dos núcleos y un disco de 2, 8 16, 32 o 64 GiB.
@@ -31,6 +33,8 @@ Hydra Labs runs an x86 PC in your browser using QEMU and WebAssembly. Your devic
 1. Open the console and leave **Boot test** selected.
 2. Click **Start machine**. The first boot downloads about 41 MB for the emulator.
 3. When you see `HYDRA BOOT OK`, click the guest screen and type a few characters.
+
+Use the local QEMU launcher to assign 4 or 8 GiB to a guest on a Mac. [QEMU on your Mac](https://vhydralabs.github.io/Virtual-Machine-WEB/mac.html)
 
 **Boot your own ISO**
 

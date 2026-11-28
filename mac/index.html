@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#080a0b">
+  <meta name="session" content="__SESSION__">
+  <title data-es="Hydra Labs · Consola virtual">Hydra Labs · Virtual console</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/gpu.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body data-tab="console">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="3"/><path d="M12 17v4m-5 0h10"/></symbol>
+  <symbol id="cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3m14-8h3m-3 4h3m-3 4h3"/></symbol>
+  <symbol id="memory" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="11" rx="2"/><path d="M6 10v3m4-3v3m4-3v3m4-3v3M5 17v2m4-2v2m4-2v2m4-2v2"/></symbol>
+  <symbol id="drive" viewBox="0 0 24 24"><path d="m3 13 2.5-8h13l2.5 8"/><rect x="2.5" y="12" width="19" height="7" rx="2"/><path d="M16 15.5h2"/></symbol>
+  <symbol id="disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M6 11a6 6 0 0 1 5-5"/></symbol>
+  <symbol id="powerIcon" viewBox="0 0 24 24"><path d="M12 2v9m-5.5-6a9 9 0 1 0 11 0"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></symbol>
+  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M6 9h.5m3 0h.5m3 0h.5m3 0h.5M6 12h.5m3 0h.5m3 0h.5m3 0h.5M8 15h8"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h10m4 0h4M3 12h3m4 0h11M3 18h12m4 0h2"/><circle cx="15" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+</svg>
+<main>
+  <header class="mast"><div class="wordmark"><span class="hydra-mark" aria-hidden="true"><b></b><b></b><b></b></span>HYDRA<span class="labs">LABS</span></div><span class="mast-mode"><span class="link-light" aria-hidden="true"></span> <span data-es="Consola QEMU">QEMU on your Mac</span></span><select id="language" aria-label="Language / Idioma"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></header>
+  <div class="heading"><h1 data-es="Consola virtual">Virtual console</h1><span id="status" role="status"><span data-es="Conectando…">Connecting…</span></span></div>
+  <div class="layout">
+    <section id="settingsPane" class="settings" aria-labelledby="settingsTitle">
+      <header class="pane-header"><svg aria-hidden="true"><use href="#sliders"/></svg><h2 id="settingsTitle" data-es="Configuración">Settings</h2></header>
+      <div class="group">
+        <label class="setting" for="profile"><i class="icon blue"><svg><use href="#monitor"/></svg></i><span data-es="Sistema">System</span><select id="profile"><option value="linux">Linux</option><option value="raye">Raye Linux</option><option value="windows-xp">Windows XP</option><option value="windows">Windows Vista (BIOS)</option><option value="win7">Windows 7</option><option value="win8">Windows 8 / 8.1</option><option value="win10">Windows 10</option><option value="win11">Windows 11 x64 (UEFI + TPM)</option></select></label>
+        <label class="setting" id="resolutionRow" for="resolution" hidden><i class="icon"><svg><use href="#expand"/></svg></i><span data-es="Resolución">Resolution</span><select id="resolution"><option value="1280x800">1280 × 800</option><option value="1024x640">1024 × 640</option></select></label>
+        <label class="setting" for="ram"><i class="icon purple"><svg><use href="#memory"/></svg></i><span data-es="Memoria">Memory</span><input id="ram" type="number" min="128" value="1024" required><span class="unit">MiB</span></label>
+        <label class="setting" for="cores"><i class="icon orange"><svg><use href="#cpu"/></svg></i><span data-es="Núcleos">CPU cores</span><input id="cores" type="number" min="1" value="2" required></label>
+        <label class="setting" for="disk"><i class="icon teal"><svg><use href="#drive"/></svg></i><span data-es="Disco">Disk</span><input id="disk" type="number" min="1" max="128" value="16" required><span class="unit">GiB</span></label>
+      </div>
+      <p class="note" id="nativeMemory"></p>
+      <p id="diskHelp" class="note" data-es="El disco se conserva al apagar la máquina.">Your disk stays on this Mac when you shut down.</p>
+      <h3 data-es="Medio de arranque">Boot media</h3>
+      <div class="group">
+        <button id="choose" class="setting pick"><i class="icon indigo"><svg><use href="#disc"/></svg></i><span><span data-es="Elegir ISO">Choose ISO</span><small id="isoName">Virtual disk</small></span><span class="chevron" aria-hidden="true">›</span></button>
+        <label id="libraryPicker" hidden><span data-es="Biblioteca de ISO">ISO library</span><select id="libraryIso"><option value="" data-es="Elegí una ISO">Choose an ISO</option></select></label>
+        <button id="clear" class="remove" hidden><span data-es="Quitar ISO">Remove ISO</span></button>
+      </div>
+      <p class="note" data-es="Elegí una ISO de PC x86. Para Windows 11 usá la ISO x64 y el perfil UEFI con TPM.">Choose an x86 PC ISO. For Windows 11, use the x64 ISO and the UEFI + TPM profile.</p>
+    </section>
+    <section id="consolePane" class="console" aria-labelledby="consoleTitle">
+      <header class="pane-header console-header"><svg aria-hidden="true"><use href="#monitor"/></svg><h2 id="consoleTitle" data-es="Pantalla de la máquina">Guest display</h2><span class="corner-line" aria-hidden="true"></span><button id="full" class="expand-view"><svg aria-hidden="true"><use href="#expand"/></svg><span data-es="Pantalla completa">Full screen</span></button></header>
+      <div class="viewer">
+      <div id="viewport" tabindex="0" aria-label="Interactive virtual machine display" data-attr="aria-label" data-es="Pantalla interactiva de la máquina virtual">
+        <div id="empty">
+          <div class="standby">
+            <div class="chip-scene" aria-hidden="true"><div class="chip-board"><i class="traces"></i><i class="die"></i><i class="lid"><span class="hydra-mark"><b></b><b></b><b></b></span></i></div></div>
+            <strong id="guestLabel">Linux</strong>
+            <button class="primary" id="start"><svg aria-hidden="true"><use href="#powerIcon"/></svg><span data-es="Encender máquina">Start machine</span></button>
+          </div>
+        </div>
+        <canvas id="screen" width="640" height="480" hidden aria-label="Guest operating system display" data-attr="aria-label" data-es="Pantalla del sistema invitado"></canvas>
+        <canvas id="gpu" hidden aria-hidden="true"></canvas>
+        <button id="exitFull" hidden><span data-es="Salir de pantalla completa">Exit full screen</span></button>
+      </div>
+      <div class="video-bar"><span id="engineInfo"><span data-es="Consola local">Local console</span></span><output id="fps" title="Display updates per second" data-attr="title" data-es="Cuadros nuevos dibujados por segundo"></output></div>
+      </div>
+      
+      <div class="group tools">
+        <button disabled id="cad" class="setting"><i class="icon gray"><svg><use href="#keyboard"/></svg></i><span data-es="Enviar Ctrl + Alt + Supr">Send Ctrl + Alt + Delete</span></button>
+        <button disabled id="power" class="setting"><i class="icon orange"><svg><use href="#powerIcon"/></svg></i><span data-es="Apagar">Shut down</span></button>
+        <button disabled id="force" class="setting destructive"><span data-es="Forzar apagado">Force power off</span></button>
+      </div>
+    </section>
+  </div>
+  <footer><span data-es="Hecho por">Made by</span> <strong>Hydra Labs</strong></footer>
+  <p id="error" role="alert"></p>
+  <nav class="tabbar" aria-label="Sections" data-attr="aria-label" data-es="Secciones">
+    <button id="tabConsole" aria-controls="consolePane" aria-current="page"><svg><use href="#monitor"/></svg><span data-es="Consola">Console</span></button>
+    <button id="tabSettings" aria-controls="settingsPane"><svg><use href="#sliders"/></svg><span data-es="Ajustes">Settings</span></button>
+  </nav>
+</main>
+</body>
+</html>

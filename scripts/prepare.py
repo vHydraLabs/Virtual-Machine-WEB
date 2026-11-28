@@ -1,12 +1,21 @@
 """Fetch the upstream QEMU WebAssembly binary pinned by its Git object ID."""
 import hashlib
+import shutil
 from pathlib import Path
 import urllib.request
 
 repo = "https://raw.githubusercontent.com/ktock/qemu-wasm-demo-images"
 revision = "b7c549b5e6f4c376f76483a03e983214421434ad"
 name = "qemu-system-x86_64.wasm"
-target = Path(__file__).resolve().parents[1] / "public/runtime" / name
+root = Path(__file__).resolve().parents[1]
+output = root / "dist"
+output.mkdir(exist_ok=True)
+for entry in ["index.html", "creditos.html", "style.css", "app.js", "isolation-sw.js",
+              "vm.mjs", "vga.mjs", "video.mjs", "monitor.mjs", "storage.mjs", "_headers", ".nojekyll"]:
+    shutil.copy2(root / entry, output / entry)
+for directory in ["runtime", "rom", "licenses"]:
+    shutil.copytree(root / directory, output / directory, dirs_exist_ok=True)
+target = output / "runtime" / name
 expected = "fef74e9681c75a5828c071c69069a1e82dc61dd5"
 
 

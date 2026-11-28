@@ -38,20 +38,3 @@ export class Monitor {
     });
   }
 }
-export function ppmFrame(bytes) {
-  let p=0;
-  function word() {
-    while(p<bytes.length) {
-      if(bytes[p]===35) {while(p<bytes.length&&bytes[p]!==10)p++;}
-      else if(bytes[p]<=32)p++;else break;
-    }
-    const start=p;while(p<bytes.length&&bytes[p]>32)p++;
-    return String.fromCharCode(...bytes.subarray(start,p));
-  }
-  if(word()!=="P6") throw Error("Formato de pantalla desconocido.");
-  const width=Number(word()),height=Number(word()),max=word();
-  if(max!=="255" || width<=0 || height<=0 || width*height>16777216) throw Error("Pantalla fuera de rango.");
-  if(bytes[p]===13&&bytes[p+1]===10)p+=2;else p++;
-  if(bytes.length-p!==width*height*3) throw Error("Captura incompleta.");
-  return {width,height,rgb:bytes.subarray(p)};
-}

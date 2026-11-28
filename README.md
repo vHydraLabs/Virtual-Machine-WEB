@@ -12,6 +12,6 @@ Desde la carpeta del repositorio, ejecutá `python3 scripts/prepare.py` y luego 
 
 ## Video y rendimiento
 
-El worker usa QMP para capturar la pantalla de QEMU en memoria. Compara el framebuffer y transfiere únicamente las filas que cambiaron, reutilizando un buffer de ida y vuelta. WebGL 2 sube esas filas a la textura; Canvas 2D sirve como alternativa. El contador muestra actualizaciones de imagen por segundo. La captura QMP sigue leyendo la pantalla completa. La frecuencia alcanzable depende del invitado, la CPU y el navegador.
+El worker lee la VRAM de la VGA estándar en la memoria compartida de QEMU. Admite texto BIOS y modos VBE de 15, 16, 24 y 32 bits. Compara los cuadros y transfiere solo las filas modificadas a WebGL 2 o Canvas 2D. El contador mide actualizaciones de imagen por segundo.
 
 Los créditos del motor y firmware están en public/creditos.html. El script scripts/firmware-test.py reconstruye el sector de arranque de diagnóstico.

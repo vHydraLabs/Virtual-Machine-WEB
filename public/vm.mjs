@@ -1,6 +1,8 @@
 import startQemu from "./runtime/qemu.mjs";
-import {Monitor,ppmFrame} from "./monitor.mjs";
+import {Monitor} from "./monitor.mjs";
 import {attachIso,openDisk} from "./storage.mjs";
+
+import {VgaDisplay} from "./vga.mjs";
 
 const runtime=new URL("./runtime/",import.meta.url);
 const upstream="https://raw.githubusercontent.com/ktock/qemu-wasm-demo-images/b7c549b5e6f4c376f76483a03e983214421434ad/alpine-x86_64/qemu-system-x86_64.wasm";
@@ -59,13 +61,12 @@ function publishChanges(width,height,rgb) {
   transferBuffer=null;
 }
 async function capture() {
+  const display=new VgaDisplay(moduleInstance,monitor);
   while(active) {
     if(shown&&!frameInFlight) {
-      await monitor.command("screendump",{filename:"/screen.ppm"});
-      if(!active) return;
-      const node=moduleInstance.FS.lookupPath("/screen.ppm").node;
-      const {width,height,rgb}=ppmFrame(node.contents.subarray(0,node.usedBytes));
-      publishChanges(width,height,rgb);
+      const frame=await display.getFrame();
+      if (!active) return;
+      if (frame) publishChanges(frame.width,frame.height,frame.rgb);
       if(diagnostic) {
         const fs=moduleInstance.FS;
         if(fs.analyzePath("/probe.log").exists) {

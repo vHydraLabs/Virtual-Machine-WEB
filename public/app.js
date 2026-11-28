@@ -1,0 +1,182 @@
+const el = id => document.getElementById(id);
+const status = text => { el("status").textContent = text; };
+let ready = false, worker, running = false, video, frames = 0;
+const settings = ["profile", "ram", "cores", "disk", "choose", "clear"];
+const keysDown = new Set(), buttonsDown = new Set();
+function update() {
+  const test = el("profile").value === "test";
+  for (const id of settings) el(id).disabled = !!worker || (id === "disk" && test);
+  el("start").disabled = !ready || !!worker;
+  el("force").disabled = !worker;
+  el("cad").disabled = el("power").disabled = !running;
+  el("guestLabel").textContent = el("profile").selectedOptions[0].textContent;
+  el("diskNote").textContent = test ? "La prueba usa un disquete de diagnóstico." :
+    "El disco se guarda en este navegador. Su tamaño se fija al crearlo con una ISO.";
+  document.body.dataset.running = String(running);
+}
+function stop(message) {
+  worker?.terminate(); worker = undefined; running = false;
+  video?.reset(); frames = 0;
+  keysDown.clear(); buttonsDown.clear();
+  el("screen").hidden = true; el("empty").hidden = false; el("fps").textContent = "";
+  el("engineInfo").textContent = "Ejecución local";
+  el("error").textContent = message || ""; status("Apagada"); update();
+}
+async function prepare() {
+  if (!isSecureContext) throw Error("Abrí la consola por HTTPS o en localhost.");
+  if (!crossOriginIsolated) {
+    if (!navigator.serviceWorker) throw Error("Este navegador necesita soporte de service workers.");
+    await navigator.serviceWorker.register(new URL("./isolation-sw.js", import.meta.url));
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((resolve,reject) => {
+      const timer = setTimeout(() => reject(Error("Recargá la página para activar la memoria compartida.")), 10000);
+      navigator.serviceWorker.addEventListener("controllerchange", () => {clearTimeout(timer); resolve();}, {once:true});
+    });
+    const key = "hydra-reload-" + location.pathname;
+    if (!sessionStorage.getItem(key)) {sessionStorage.setItem(key,"1"); location.reload(); return;}
+    sessionStorage.removeItem(key);
+    throw Error("El navegador bloqueó la memoria compartida. Abrí el enlace directamente en una pestaña.");
+  }
+  sessionStorage.removeItem("hydra-reload-" + location.pathname);
+  if (typeof SharedArrayBuffer === "undefined" || !window.Worker) throw Error("Este navegador no admite los hilos de WebAssembly.");
+  ready = true; update();
+}
+el("start").onclick = async () => {
+  if (!ready || worker) return;
+  try {
+    const {createVideo} = await import("./video.mjs");
+    video ??= createVideo(el("screen"));
+    if (worker) return;
+    el("error").textContent = ""; document.body.dataset.booted = "false"; document.body.dataset.probeTail = "";
+    const vm = worker = new Worker(new URL("./vm.mjs",import.meta.url),{type:"module"});
+    vm.onerror = e => {if (worker === vm) stop(e.message || "Falló el worker de QEMU.");};
+    vm.onmessage = ({data}) => {
+      if (vm !== worker) return;
+      switch (data.type) {
+        case "error": stop(data.message); return;
+        case "off": stop(); return;
+        case "phase": status(data.message); return;
+        case "running":
+          running = true; status("Encendida"); update();
+          if (data.gib) el("disk").value = String(data.gib);
+          el("viewport").focus(); return;
+        case "booted": document.body.dataset.booted = "true"; return;
+        case "probe": document.body.dataset.probeTail = data.tail; return;
+        case "frame":
+          try {
+            video.draw(data); frames++;
+            el("empty").hidden = true; el("screen").hidden = false;
+            el("engineInfo").textContent = data.width + " × " + data.height + " · " + video.name;
+            vm.postMessage({type:"painted",buffer:data.buffer},[data.buffer]);
+          } catch (error) {stop(error.message);}
+      }
+    };
+    status("Preparando…"); update();
+    vm.postMessage({type:"start", profile:el("profile").value, ram:+el("ram").value,
+      cores:+el("cores").value, gib:+el("disk").value, iso:el("iso").files[0]});
+  } catch (error) {stop(error.message);}
+};
+let lastSample = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  if (running) el("fps").textContent = Math.round(frames * 1000 / (now-lastSample)) + " FPS";
+  lastSample = now; frames = 0;
+},1000);
+document.addEventListener("visibilitychange", () => worker?.postMessage({type:"visible",value:!document.hidden}));
+el("power").onclick = () => {worker?.postMessage({type:"power"}); status("Solicitando apagado…");};
+el("force").onclick = () => {
+  if (worker && (!running || confirm("¿Forzar el apagado? El sistema invitado puede perder cambios pendientes."))) {
+    if (running) worker.postMessage({type:"force"}); else stop();
+  }
+};
+el("profile").onchange = () => {
+  if (el("profile").value === "test") el("clear").click();
+  update();
+};
+el("choose").onclick = () => el("iso").click();
+el("iso").onchange = () => {
+  const file = el("iso").files[0];
+  if (file && el("profile").value === "test") el("profile").value = /windows|winxp/i.test(file.name) ? "xp" : "linux";
+  el("isoName").textContent = file?.name || "Ninguna seleccionada"; el("clear").hidden = !file; update();
+};
+el("clear").onclick = () => {el("iso").value = ""; el("iso").onchange();};
+for (const [id,tab] of [["tabConsole","console"],["tabSettings","settings"]]) el(id).onclick = () => {
+  document.body.dataset.tab = tab;
+  for (const btn of ["tabConsole","tabSettings"]) el(btn).setAttribute("aria-current",btn === id ? "page" : "false");
+};
+el("full").onclick = async () => {
+  try {await el("viewport").requestFullscreen();}
+  catch {el("viewport").classList.add("expanded");}
+  el("exitFull").hidden = false; el("viewport").focus();
+};
+el("exitFull").onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  el("viewport").classList.remove("expanded"); el("exitFull").hidden = true;
+};
+document.addEventListener("fullscreenchange", () => {el("exitFull").hidden = !document.fullscreenElement;});
+function send(events) {
+  if (running && events.length) worker.postMessage({type:"input",events});
+}
+const special={Escape:"esc",Backspace:"backspace",Tab:"tab",Enter:"ret",Space:"spc",ControlLeft:"ctrl",ControlRight:"ctrl_r",ShiftLeft:"shift",ShiftRight:"shift_r",AltLeft:"alt",AltRight:"alt_r",MetaLeft:"meta_l",MetaRight:"meta_r",CapsLock:"caps_lock",ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",PageUp:"pgup",PageDown:"pgdn",Home:"home",End:"end",Insert:"insert",Delete:"delete",Minus:"minus",Equal:"equal",BracketLeft:"bracket_left",BracketRight:"bracket_right",Backslash:"backslash",Semicolon:"semicolon",Quote:"apostrophe",Backquote:"grave_accent",Comma:"comma",Period:"dot",Slash:"slash",IntlBackslash:"less",NumLock:"num_lock",NumpadEnter:"kp_enter",NumpadDecimal:"kp_decimal",NumpadAdd:"kp_add",NumpadSubtract:"kp_subtract",NumpadMultiply:"kp_multiply",NumpadDivide:"kp_divide"};
+function qcode(code) {
+  if(/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+  if(/^Digit[0-9]$/.test(code)) return code.slice(5);
+  if(/^Numpad[0-9]$/.test(code)) return "kp_"+code.slice(6);
+  if(/^F([1-9]|1[0-2])$/.test(code)) return code.toLowerCase();
+  return special[code];
+}
+const keyEvent=(code,down)=>({type:"key",data:{down,key:{type:"qcode",data:code}}});
+const btnEvent=(button,down)=>({type:"btn",data:{down,button}});
+el("cad").onclick=()=>send([keyEvent("ctrl",true),keyEvent("alt",true),keyEvent("delete",true),keyEvent("delete",false),keyEvent("alt",false),keyEvent("ctrl",false)]);
+const viewport=el("viewport");
+for(const type of ["keydown","keyup"]) viewport.addEventListener(type,e=>{
+  const code=qcode(e.code); if(e.target !== viewport || !code || !running) return;
+  e.preventDefault(); if(e.repeat) return;
+  const down=type==="keydown";
+  if(down) keysDown.add(code); else keysDown.delete(code);
+  send([keyEvent(code,down)]);
+});
+function release(){
+  send([...Array.from(keysDown,c=>keyEvent(c,false)),...Array.from(buttonsDown,b=>btnEvent(b,false))]);
+  keysDown.clear();buttonsDown.clear();
+}
+viewport.addEventListener("blur",release);
+window.addEventListener("blur",release);
+const screenEl=el("screen");
+function position(e) {
+  const output = screenEl;
+  const r=screenEl.getBoundingClientRect();
+  const width=Number(output.dataset.guestWidth) || output.width;
+  const height=Number(output.dataset.guestHeight) || output.height;
+  if(!width || !height) return [];
+  const scale=Math.min(r.width/width,r.height/height);
+  function axis(name,cursor,origin,box,actual) {
+    const coord=(cursor-origin-(box-actual)/2)/actual;
+    return {type:"abs",data:{axis:name,value:Math.round(Math.max(0,Math.min(1,coord))*32767)}};
+  }
+  return [axis("x",e.clientX,r.left,r.width,width*scale),axis("y",e.clientY,r.top,r.height,height*scale)];
+}
+let moveFrame = 0;
+screenEl.onpointermove = e => {
+  cancelAnimationFrame(moveFrame);
+  moveFrame = requestAnimationFrame(() => {
+    send(position(e));
+  });
+};
+for(const type of ["pointerdown","pointerup"]) screenEl.addEventListener(type,e=>{
+  const b=["left","middle","right"][e.button]; if(!b) return;
+  cancelAnimationFrame(moveFrame);
+  e.preventDefault();viewport.focus();
+  const down=type==="pointerdown";
+  if(down){screenEl.setPointerCapture(e.pointerId);buttonsDown.add(b);}else buttonsDown.delete(b);
+  send([...position(e),btnEvent(b,down)]);
+});
+screenEl.onpointercancel=release;
+screenEl.oncontextmenu=e=>e.preventDefault();
+screenEl.addEventListener("wheel",e=>{
+  if(!e.deltaY) return;
+  e.preventDefault(); const b=e.deltaY>0?"wheel-down":"wheel-up";send([btnEvent(b,true),btnEvent(b,false)]);
+},{passive:false});
+
+update();
+prepare().catch(error => stop(error.message));

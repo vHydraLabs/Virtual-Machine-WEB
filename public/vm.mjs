@@ -1,0 +1,138 @@
+import startQemu from "./runtime/qemu.mjs";
+import {Monitor,ppmFrame} from "./monitor.mjs";
+import {attachIso,openDisk} from "./storage.mjs";
+
+const runtime=new URL("./runtime/",import.meta.url);
+const upstream="https://raw.githubusercontent.com/ktock/qemu-wasm-demo-images/b7c549b5e6f4c376f76483a03e983214421434ad/alpine-x86_64/qemu-system-x86_64.wasm";
+const post=(type,fields={})=>self.postMessage({type,...fields});
+let moduleInstance,monitor,disk,active=false,stopping=false,frameInFlight=false,shown=false,diagnostic=false,probeReady=false;
+let lastError="",bootTimer,probeText="";
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+function closeDisk() {
+  if(!disk) return;
+  const file=disk.handle;disk=null;
+  try {file.flush();} finally {file.close();}
+}
+function finish(error) {
+  if(stopping) return;
+  stopping=true;active=false;clearTimeout(bootTimer);
+  let message=error?.message;
+  try{closeDisk();}catch(e){message=e.message;}
+  post(message?"error":"off",{message});
+}
+async function getFile(url) {
+  const r=await fetch(url);
+  if(!r.ok) throw Error("No se pudo cargar "+new URL(url,import.meta.url).pathname.split("/").pop()+" ("+r.status+").");
+  return new Uint8Array(await r.arrayBuffer());
+}
+async function getEngine() {
+  const path=new URL("qemu-system-x86_64.wasm",runtime);
+  let binary;
+  try {binary=await getFile(path);} catch {binary=await getFile(upstream);}
+  if(binary.length!==40799480) throw Error("La descarga del motor está incompleta.");
+  // Git's immutable blob ID also covers the object size and type.
+  const prefix=new TextEncoder().encode("blob "+binary.length+"\0");
+  const content=new Uint8Array(prefix.length+binary.length);content.set(prefix);content.set(binary,prefix.length);
+  const digest=new Uint8Array(await crypto.subtle.digest("SHA-1",content));
+  if(Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("")!=="fef74e9681c75a5828c071c69069a1e82dc61dd5")
+    throw Error("El motor descargado no coincide con la versión de Hydra Labs.");
+  return binary;
+}
+let previousPixels, previousWidth, transferBuffer;
+function publishChanges(width,height,rgb) {
+  let first=0, end=rgb.length;
+  if (previousWidth===width && previousPixels?.length===end) {
+    while(first<end && rgb[first]===previousPixels[first]) first++;
+    if(first===end) return;
+    while(end>first && rgb[end-1]===previousPixels[end-1]) end--;
+  } else {
+    previousPixels=new Uint8Array(end); previousWidth=width;
+  }
+  const stride=width*3, top=Math.floor(first/stride), bottom=Math.ceil(end/stride);
+  const strip=rgb.subarray(top*stride,bottom*stride);
+  previousPixels.set(strip,top*stride);
+  if (!transferBuffer || transferBuffer.byteLength<strip.length) transferBuffer=new ArrayBuffer(strip.length);
+  new Uint8Array(transferBuffer,0,strip.length).set(strip);
+  frameInFlight=true;
+  self.postMessage({type:"frame",width,height,top,rows:bottom-top,buffer:transferBuffer},[transferBuffer]);
+  transferBuffer=null;
+}
+async function capture() {
+  while(active) {
+    if(shown&&!frameInFlight) {
+      await monitor.command("screendump",{filename:"/screen.ppm"});
+      if(!active) return;
+      const node=moduleInstance.FS.lookupPath("/screen.ppm").node;
+      const {width,height,rgb}=ppmFrame(node.contents.subarray(0,node.usedBytes));
+      publishChanges(width,height,rgb);
+      if(diagnostic) {
+        const fs=moduleInstance.FS;
+        if(fs.analyzePath("/probe.log").exists) {
+          const log=fs.readFile("/probe.log",{encoding:"utf8"});
+          if(!probeReady && log.includes("HYDRA BOOT OK")){probeReady=true;post("booted");}
+          if(probeReady && log!==probeText){probeText=log;post("probe",{tail:log.slice(-32)});}
+        }
+      }
+    }
+    await wait(shown?16:200);
+  }
+}
+async function boot({profile,ram,cores,gib,iso}) {
+  if(![128,512,1024,1536].includes(ram)||![1,2].includes(cores)||![2,8,16].includes(gib)||!["test","linux","xp"].includes(profile))
+    throw Error("Configuración no válida.");
+  diagnostic=profile==="test";shown=true;
+  post("phase",{message:"Cargando QEMU…"});
+  const names=["bios-256k.bin","vgabios-stdvga.bin","kvmvapic.bin",...(diagnostic?["probe.bin"]:[])];
+  const [binary,roms]=await Promise.all([getEngine(),Promise.all(names.map(name=>getFile(new URL("./rom/"+name,import.meta.url))))]);
+  if(!diagnostic) {
+    if(!navigator.storage?.getDirectory) throw Error("Este navegador no ofrece discos locales persistentes.");
+    disk=await openDisk(profile,gib,!!iso);
+  }
+  const args=["-machine","pc","-accel","tcg,tb-size=32","-cpu","max","-smp",String(cores),"-m",String(ram),"-L","/rom","-display","none","-vga","std","-nic","none","-serial","none","-monitor","none","-qmp","stdio","-usb","-device","usb-tablet"];
+  if(diagnostic) args.push("-drive","file=/rom/probe.img,if=floppy,format=raw,readonly=on","-boot","order=a","-debugcon","file:/probe.log");
+  else {
+    args.push("-drive","file=/disk.raw,format=raw,if=ide,index=0");
+    if(iso) args.push("-drive","file=/cd.iso,format=raw,media=cdrom,if=ide,index=2,readonly=on","-boot","order=c,once=d");
+    else args.push("-boot","order=c");
+  }
+  post("phase",{message:"Iniciando la BIOS…"});
+  monitor=new Monitor(async()=>{
+    try {
+      await monitor.command("qmp_capabilities");
+      clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib});
+      await capture();
+    }catch(e){finish(e);}
+  },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Apagando…"});});
+  bootTimer=setTimeout(()=>finish(Error(lastError || "QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);
+  moduleInstance=await startQemu({
+    wasmBinary:binary,arguments:args,pty:monitor,mainScriptUrlOrBlob:new URL("qemu.mjs",runtime).href,
+    locateFile:name=>new URL(name,runtime).href,
+    preRun:[mod=>{
+      moduleInstance=mod;
+      const fs=mod.FS;fs.mkdir("/rom");
+      names.forEach((name,i)=>{
+        if(name==="probe.bin") {
+          const floppy=new Uint8Array(1474560);floppy.set(roms[i]);fs.writeFile("/rom/probe.img",floppy);
+        } else fs.writeFile("/rom/"+name,roms[i]);
+      });
+      if(!diagnostic){disk.mount(fs);if(iso) attachIso(fs,iso);}
+      const poll=mod.TTY.stream_ops.poll;
+      mod.TTY.stream_ops.poll=(stream,timeout)=>monitor.readable?poll(stream,timeout):4;
+    }],
+    printErr:text=>{lastError=String(text).slice(-320);},
+    onAbort:why=>finish(Error(lastError || String(why))),
+    onExit:code=>finish(code?Error(lastError||"QEMU terminó con error."):null)
+  });
+}
+self.onmessage=async({data})=>{
+  try{
+    if(data.type==="start"){await boot(data);return;}
+    if(data.type==="visible"){shown=data.value;return;}
+    if(data.type==="painted"){transferBuffer=data.buffer;frameInFlight=false;return;}
+    if(data.type==="force"){if(active) await monitor.command("quit");finish();return;}
+    if(!active)return;
+    if(data.type==="power")await monitor.command("system_powerdown");
+    if(data.type==="input")await monitor.command("input-send-event",{events:data.events});
+  }catch(e){finish(e);}
+};

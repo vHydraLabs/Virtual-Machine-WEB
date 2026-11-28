@@ -5,24 +5,39 @@ const {chromium}=require("playwright");
     const page=await browser.newPage();
     page.on("console",msg=>{if (msg.type()==="warning" || msg.type()==="error" || msg.text().startsWith("Guest serial")) console.log(msg.text());});
     page.on("pageerror",console.error);
-    // Print guest serial output from the disposable CI VM for boot diagnostics.
-    // The published app reads only startup milestones from this ring buffer.
-    await page.context().route("**/monitor.mjs",async route=>{
-      const response=await route.fetch();
-      const observer=`
-        const originalCommand=Monitor.prototype.command;
-        let reportAt=0;
+    // Inspect the actual worker module. Service workers can serve its dependencies
+    // without going through Playwright's request routing.
+    page.on("worker",async worker=>{
+      if(!worker.url().endsWith("/vm.mjs")) return;
+      try {await worker.evaluate(async()=>{
+        const {Monitor}=await import("./monitor.mjs");
+        const command=Monitor.prototype.command;
+        let next=0;
         Monitor.prototype.command=async function(name,...args) {
-          const value=await originalCommand.call(this,name,...args);
-          if (name==="ringbuf-read" && value) console.info("Guest serial",value);
-          if(name==="ringbuf-read" && !value && Date.now()>reportAt) {
-            reportAt=Date.now()+45000;
-            const regs=await originalCommand.call(this,"human-monitor-command",{"command-line":"info registers"});
-            console.info("Guest serial (CPU)",regs.split("\\n").slice(0,9).join(" "));
+          const result=await command.call(this,name,...args);
+          if(name==="ringbuf-read" && result)console.warn("Guest serial",result);
+          if(name==="ringbuf-read" && Date.now()>next) {
+            next=Date.now()+30000;
+            const regs=await command.call(this,"human-monitor-command",{"command-line":"info registers"});
+            console.warn("Guest CPU",regs.split("\n").slice(0,9).join(" "));
           }
-          return value;
-        };`;
-      await route.fulfill({response,body:await response.text()+observer});
+          return result;
+        };
+        const {VgaDisplay}=await import("./vga.mjs");
+        const frame=VgaDisplay.prototype.getFrame;
+        let nextScreen=0;
+        VgaDisplay.prototype.getFrame=async function(){
+          const result=await frame.call(this);
+          if(this.vram && Date.now()>nextScreen){
+            nextScreen=Date.now()+30000;
+            const heap=this.module.HEAPU8;
+            console.warn("Guest VGA text",Array.from({length:2000},(_,i)=>{
+              const c=heap[this.vram+i*4];return c>=32&&c<127?String.fromCharCode(c):" ";
+            }).join("").replace(/ +/g," ").slice(0,1600));
+          }
+          return result;
+        };
+      });}catch(error){console.log("Worker diagnostics:",error.message);}
     });
     await page.goto("http://127.0.0.1:8181/");
     await page.waitForSelector("#start:enabled");

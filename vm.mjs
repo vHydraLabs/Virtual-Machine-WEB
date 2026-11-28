@@ -45,27 +45,27 @@ async function getEngine() {
     throw notice("The downloaded emulator does not match the Hydra Labs release.","El motor descargado no coincide con la versión de Hydra Labs.");
   return binary;
 }
-let previousPixels, previousWidth, transferBuffer;
-function publishChanges(width,height,rgb) {
+let previousPixels, previousWidth, previousFormat, transferBuffer;
+function publishChanges({width,height,rgb,format="rgb"}) {
   let first=0, end=rgb.length;
-  if (previousWidth===width && previousPixels?.length===end) {
+  if (previousWidth===width && previousFormat===format && previousPixels?.length===end) {
     while(first<end && rgb[first]===previousPixels[first]) first++;
     if(first===end) return;
     while(end>first && rgb[end-1]===previousPixels[end-1]) end--;
   } else {
-    previousPixels=new Uint8Array(end); previousWidth=width;
+    previousPixels=new Uint8Array(end); previousWidth=width; previousFormat=format;
   }
-  const stride=width*3, top=Math.floor(first/stride), bottom=Math.ceil(end/stride);
+  const stride=width*(format==="bgrx"?4:3), top=Math.floor(first/stride), bottom=Math.ceil(end/stride);
   const strip=rgb.subarray(top*stride,bottom*stride);
-  previousPixels.set(strip,top*stride);
   if (!transferBuffer || transferBuffer.byteLength<strip.length) transferBuffer=new ArrayBuffer(strip.length);
-  new Uint8Array(transferBuffer,0,strip.length).set(strip);
+  const snapshot=new Uint8Array(transferBuffer,0,strip.length);
+  snapshot.set(strip); previousPixels.set(snapshot,top*stride);
   frameInFlight=true;
-  self.postMessage({type:"frame",width,height,top,rows:bottom-top,buffer:transferBuffer},[transferBuffer]);
+  self.postMessage({type:"frame",width,height,format,top,rows:bottom-top,buffer:transferBuffer},[transferBuffer]);
   transferBuffer=null;
 }
 async function capture(directBoot) {
-  let nextSerial=0,serialTail="",stage=0;
+  let nextHeartbeat=0,nextSerial=0,serialTail="",stage=0;
   const display=new VgaDisplay(moduleInstance,monitor);
   while(active) {
     if(directBoot && stage<2 && performance.now()>=nextSerial) {
@@ -79,7 +79,11 @@ async function capture(directBoot) {
     if(shown&&!frameInFlight) {
       const frame=await display.getFrame();
       if (!active) return;
-      if (frame) publishChanges(frame.width,frame.height,frame.rgb);
+      if (frame) publishChanges(frame);
+      if(performance.now()>=nextHeartbeat){
+        nextHeartbeat=performance.now()+1000;
+        post("displayStatus",{state:display.state});
+      }
       if(diagnostic) {
         const fs=moduleInstance.FS;
         if(fs.analyzePath("/probe.log").exists) {

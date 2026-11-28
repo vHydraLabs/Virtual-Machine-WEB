@@ -4,11 +4,12 @@ const ega = [
   0x000000,0x0000aa,0x00aa00,0x00aaaa,0xaa0000,0xaa00aa,0xaa5500,0xaaaaaa,
   0x555555,0x5555ff,0x55ff55,0x55ffff,0xff5555,0xff55ff,0xffff55,0xffffff
 ];
+const planarModes={0x0d:[320,200],0x0e:[640,200],0x10:[640,350],0x12:[640,480]};
 const word = (bytes,at) => bytes[at] | bytes[at+1]<<8;
 
 export class VgaDisplay {
   constructor(module,monitor) {
-    this.module=module; this.monitor=monitor; this.nextProbe=0; this.nextMode=0;
+    this.module=module; this.monitor=monitor; this.nextProbe=0; this.nextMode=0; this.state="waiting";
   }
   async hostAddress(physical) {
     const line=await this.monitor.command("human-monitor-command",{"command-line":"gpa2hva 0x"+physical.toString(16)});
@@ -43,7 +44,15 @@ export class VgaDisplay {
       const width=word(mode,2),height=word(mode,4),depth=word(mode,6);
       const bytes=Math.ceil(depth/8),stride=(word(mode,12)||width)*bytes;
       const offset=word(mode,18)*stride+word(mode,16)*bytes;
+      this.lastPlanar=null;
+      this.state="unsupported";
       if (!width || !height || ![15,16,24,32].includes(depth) || offset+(height-1)*stride+width*bytes>this.capacity) return;
+      this.state="ready";
+      this.textSignature=null;
+      if (bytes>=3 && stride===width*bytes) {
+        const start=this.vram+offset;
+        return {width,height,rgb:heap.subarray(start,start+height*stride),format:bytes===4?"bgrx":"bgr"};
+      }
       const out=this.output(width,height);
       for (let y=0,j=0;y<height;y++) {
         let src=this.vram+offset+y*stride;
@@ -59,9 +68,38 @@ export class VgaDisplay {
       return {width,height,rgb:out};
     }
     const bda=this.ram, legacy=heap[bda+0x449];
-    if (![0,1,2,3,7].includes(legacy)) return;
+    // BIOS modes 0Dh–12h store one bit per color plane. QEMU keeps the
+    // four plane bytes adjacent for each group of eight horizontal pixels.
+    const planar=planarModes[legacy];
+    if (planar) {
+      this.state="ready"; this.textSignature=null;
+      const [width,height]=planar, out=this.output(width,height);
+      const groups=width*height/8;
+      const full=!this.lastPlanar || this.lastPlanar.mode!==legacy;
+      if (full) this.lastPlanar={mode:legacy,planes:new Uint32Array(groups)};
+      let changed=false;
+      const livePlanes=new Uint32Array(heap.buffer,this.vram,groups);
+      for(let group=0;group<groups;group++) {
+        const planes=livePlanes[group];
+        if (!full && this.lastPlanar.planes[group]===planes) continue;
+        this.lastPlanar.planes[group]=planes; changed=true;
+        let j=group*8*3;
+        const src=this.vram+group*4;
+        const p0=heap[src],p1=heap[src+1],p2=heap[src+2],p3=heap[src+3];
+        for(let mask=128;mask;mask>>=1) {
+          const index=(p0&mask?1:0)|(p1&mask?2:0)|(p2&mask?4:0)|(p3&mask?8:0);
+          const color=ega[index];
+          out[j++]=color>>16;out[j++]=(color>>8)&255;out[j++]=color&255;
+        }
+      }
+      if (changed) return {width,height,rgb:out};
+      return;
+    }
+    this.lastPlanar=null;
+    if (![0,1,2,3,7].includes(legacy)) {this.state="unsupported";return;}
     const cols=word(heap,bda+0x44a), rows=heap[bda+0x484]+1, ch=word(heap,bda+0x485);
     if (!cols || cols>160 || !rows || rows>100 || !ch || ch>32) return;
+    this.state="ready";
     const width=cols*9, height=rows*ch, base=this.vram+2*word(heap,bda+0x44e);
     const out=this.output(width,height), size=cols*rows;
     const layout=width+"x"+height;

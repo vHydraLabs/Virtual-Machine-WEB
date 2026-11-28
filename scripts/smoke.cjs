@@ -40,6 +40,15 @@ const {chromium} = require("playwright");
       return ctx.getImageData(0,0,canvas.width,canvas.height).data.some((v,i) => i%4!==3 && v>100);
     });
     if (!visible) throw Error("La pantalla del invitado está vacía.");
+    await page.keyboard.press("v");
+    await page.waitForFunction(()=>{
+      const canvas=document.querySelector("#screen");
+      if(canvas.width!==640 || canvas.height!==480)return false;
+      const ctx=document.createElement("canvas").getContext("2d");
+      ctx.drawImage(canvas,0,0);
+      return ctx.getImageData(0,0,1,1).data[0]>220;
+    });
+    console.log("BIOS VGA mode 12h rendered a guest-written pixel.");
     page.on("dialog", dlg => dlg.accept());
     await page.click("#force");
     await page.waitForFunction(() => document.body.dataset.running === "false");

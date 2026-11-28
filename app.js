@@ -13,6 +13,7 @@ function refreshLanguage() {
   update();
 }
 let ready = false, worker, running = false, video, frames = 0;
+let displayState="waiting", lastHeartbeat=0;
 const settings = ["profile", "ram", "cores", "disk", "choose", "clear", "bootMode"];
 const keysDown = new Set(), buttonsDown = new Set();
 function update() {
@@ -61,6 +62,7 @@ async function prepare() {
 el("start").onclick = async () => {
   if (!ready || worker) return;
   try {
+    displayState="waiting";lastHeartbeat=performance.now();
     currentError=[]; el("error").textContent="";
     const ram = el("ram");
     if (ram.validity.badInput) throw notice("Enter memory as a whole number of MiB.","Escribí la memoria en MiB enteros.");
@@ -87,7 +89,10 @@ el("start").onclick = async () => {
           return;
         case "booted": document.body.dataset.booted = "true"; return;
         case "probe": document.body.dataset.probeTail = data.tail; return;
+        case "displayStatus":
+          displayState=data.state;lastHeartbeat=performance.now();return;
         case "frame":
+          lastHeartbeat=performance.now();
           try {
             video.draw(data); frames++;
             el("empty").hidden = true; el("screen").hidden = false;
@@ -104,7 +109,15 @@ el("start").onclick = async () => {
 let lastSample = performance.now();
 setInterval(() => {
   const now = performance.now();
-  if (running) el("fps").textContent = Math.round(frames * 1000 / (now-lastSample)) + " FPS";
+  if (running) {
+    let value;
+    if (frames) value=Math.round(frames*1000/(now-lastSample))+" FPS";
+    else if (now-lastHeartbeat>4000) value=text("Waiting for QEMU","Esperando a QEMU");
+    else if (displayState==="unsupported") value=text("Unsupported video mode","Modo de video no compatible");
+    else if (displayState==="waiting") value=text("Waiting for guest display","Esperando la pantalla del invitado");
+    else value=text("No screen changes","Sin cambios en la pantalla");
+    el("fps").textContent=value;
+  }
   lastSample = now; frames = 0;
 },1000);
 document.addEventListener("visibilitychange", () => worker?.postMessage({type:"visible",value:!document.hidden}));

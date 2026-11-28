@@ -57,7 +57,7 @@ el("start").onclick = async () => {
     const {createVideo} = await import("./video.mjs");
     video ??= createVideo(el("screen"));
     if (worker) return;
-    el("error").textContent = ""; document.body.dataset.booted = "false"; document.body.dataset.probeTail = "";
+    el("error").textContent = ""; document.body.dataset.booted = "false"; document.body.dataset.probeTail = ""; document.body.dataset.kernelStage = "";
     const vm = worker = new Worker(new URL("./vm.mjs",import.meta.url),{type:"module"});
     vm.onerror = e => {if (worker === vm) stop(e.message || "Falló el worker de QEMU.");};
     vm.onmessage = ({data}) => {
@@ -70,6 +70,10 @@ el("start").onclick = async () => {
           running = true; status("Encendida · "+data.ram+" MiB"); update();
           if (data.gib) el("disk").value = String(data.gib);
           el("viewport").focus(); return;
+        case "kernel":
+          document.body.dataset.kernelStage = data.stage;
+          status(data.stage==="linux"?"Kernel de Raye iniciado":"Raye inició el sistema live");
+          return;
         case "booted": document.body.dataset.booted = "true"; return;
         case "probe": document.body.dataset.probeTail = data.tail; return;
         case "frame":

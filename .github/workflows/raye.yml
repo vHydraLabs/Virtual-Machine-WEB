@@ -1,0 +1,33 @@
+name: Probar Raye Linux 1.0 amd64
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/raye.yml'
+      - 'scripts/smoke-raye.cjs'
+      - 'iso-boot.mjs'
+      - 'memory.mjs'
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 scripts/prepare.py
+      - name: Arrancar la ISO oficial en Chrome
+        run: |
+          export HYDRA_RAYE_ISO="$RUNNER_TEMP/raye-1.0-amd64.iso"
+          curl -fL --retry 2 --max-time 300 -o "$HYDRA_RAYE_ISO" https://dl.rayelinux.com/iso/1.0/raye-1.0-amd64.iso
+          echo "a2532801ee84985cbbcf43270b2e33a66a2f3cd004a648bddce271ad81a13687  $HYDRA_RAYE_ISO" | sha256sum -c -
+          npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
+          export CHROME_BIN="$(command -v google-chrome)"
+          python3 -m http.server 8181 --bind 127.0.0.1 --directory dist &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          NODE_PATH="$RUNNER_TEMP/qa/node_modules" node scripts/smoke-raye.cjs

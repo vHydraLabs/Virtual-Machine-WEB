@@ -63,9 +63,18 @@ function publishChanges(width,height,rgb) {
   self.postMessage({type:"frame",width,height,top,rows:bottom-top,buffer:transferBuffer},[transferBuffer]);
   transferBuffer=null;
 }
-async function capture() {
+async function capture(directBoot) {
+  let nextSerial=0,serialTail="",stage=0;
   const display=new VgaDisplay(moduleInstance,monitor);
   while(active) {
+    if(directBoot && stage<2 && performance.now()>=nextSerial) {
+      nextSerial=performance.now()+1000;
+      const chunk=await monitor.command("ringbuf-read",{device:"bootlog",size:65536});
+      serialTail+=chunk;
+      if(stage<1 && serialTail.includes("Linux version ")) {stage=1;post("kernel",{stage:"linux"});}
+      if(stage<2 && /Run \/init as init process|systemd\[1\]/.test(serialTail)) {stage=2;post("kernel",{stage:"userspace"});}
+      serialTail=serialTail.slice(-256);
+    }
     if(shown&&!frameInFlight) {
       const frame=await display.getFrame();
       if (!active) return;
@@ -96,14 +105,14 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
     if(!navigator.storage?.getDirectory) throw Error("Este navegador no ofrece discos locales persistentes.");
     disk=await openDisk(profile,gib,!!iso);
   }
-  const args=["-machine","pc","-accel","tcg,tb-size=32","-cpu","max","-smp",String(cores),...ramArgs(ram),"-L","/rom","-display","none","-vga","std","-nic","none","-serial","none","-monitor","none","-qmp","stdio","-usb","-device","usb-tablet"];
+  const args=["-machine","pc","-accel","tcg,tb-size=32","-cpu","max","-smp",String(cores),...ramArgs(ram),"-L","/rom","-display","none","-vga","std","-nic","none",...(direct?["-chardev","ringbuf,id=bootlog,size=65536","-serial","chardev:bootlog"]:["-serial","none"]),"-monitor","none","-qmp","stdio","-usb","-device","usb-tablet"];
   if(diagnostic) args.push("-drive","file=/rom/probe.img,if=floppy,format=raw,readonly=on","-boot","order=a","-debugcon","file:/probe.log");
   else {
     args.push("-drive","file=/disk.raw,format=raw,if=ide,index=0");
     if(iso) args.push("-drive","file=/cd.iso,format=raw,media=cdrom,if=ide,index=2,readonly=on","-boot",direct?"order=c":"order=c,once=d");
     else args.push("-boot","order=c");
     if(direct) {
-      args.push("-kernel","/vmlinuz","-initrd","/initrd","-append","boot=casper noprompt nopersistent raye.try nomodeset vga=0x318 ---");
+      args.push("-kernel","/vmlinuz","-initrd","/initrd","-append","boot=casper noprompt nopersistent raye.try nomodeset vga=0x318 console=ttyS0,115200 console=tty0 ---");
     }
   }
   let stderr="";
@@ -113,7 +122,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
     try {
       await monitor.command("qmp_capabilities",{},90000);
       clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib,ram});
-      await capture();
+      await capture(!!direct);
     }catch(e){finish(Error(lastError||e.message));}
   },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Apagando…"});});
   bootTimer=setTimeout(()=>finish(Error(lastError || "QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);

@@ -83,6 +83,11 @@ async function watchKernel() {
     const chunk=await monitor.command("ringbuf-read",{device:"bootlog",size:65536},null);
     if(!active) return;
     tail+=chunk;
+    const panic=/Kernel panic - not syncing: ([^\r\n]+)[\r\n]/.exec(tail);
+    if(panic) {
+      post("controlError",{message:"Linux kernel panic: "+panic[1],es:"Error crítico del kernel Linux: "+panic[1]});
+      return;
+    }
     if(stage===0 && tail.includes("Linux version ")) {stage=1;post("kernel",{stage:"linux"});}
     if(/Run \/init as init process|systemd\[1\]/.test(tail)) {stage=2;post("kernel",{stage:"userspace"});}
     tail=tail.slice(-256);
@@ -130,7 +135,10 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
     if(!navigator.storage?.getDirectory) throw notice("This browser does not support persistent local disks.","Este navegador no ofrece discos locales persistentes.");
     disk=await openDisk(profile,gib,!!iso);
   }
-  const args=["-machine","pc","-accel","tcg,tb-size=32","-cpu","max","-smp",String(cores),...ramArgs(ram),"-L","/rom","-display","none","-vga","std","-nic","none",...(direct?["-chardev","ringbuf,id=bootlog,size=65536","-serial","chardev:bootlog"]:["-serial","none"]),"-monitor","none","-qmp","stdio","-usb","-device","usb-tablet"];
+  // Raye uses the kernel's software bit count on this wasm TCG build.
+  // Its POPCNT path miscounts netlink operation flags during genl_init.
+  const cpu=direct ? "max,-popcnt" : "max";
+  const args=["-machine","pc","-accel","tcg,tb-size=32","-cpu",cpu,"-smp",String(cores),...ramArgs(ram),"-L","/rom","-display","none","-vga","std","-nic","none",...(direct?["-chardev","ringbuf,id=bootlog,size=65536","-serial","chardev:bootlog"]:["-serial","none"]),"-monitor","none","-qmp","stdio","-usb","-device","usb-tablet"];
   if(diagnostic) args.push("-drive","file=/rom/probe.img,if=floppy,format=raw,readonly=on","-boot","order=a","-debugcon","file:/probe.log");
   else {
     args.push("-drive","file=/disk.raw,format=raw,if=ide,index=0");

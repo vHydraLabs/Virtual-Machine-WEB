@@ -21,6 +21,13 @@ jobs:
         with:
           node-version: '22'
       - run: python3 scripts/prepare.py
+      - name: Inspect pinned standard VGA callbacks
+        if: matrix.version == 'candidate'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y wabt
+          bin=dist/runtime/qemu-system-x86_64.wasm
+          wasm-objdump -x "$bin" | awk '/pci_vga_bochs_read|vbe_ioport_read_data/ {print}'
+          wasm-objdump -d "$bin" | awk '/func\[/ {keep=($0 ~ /<pci_vga_bochs_read>|<vbe_ioport_read_data>/)} keep {print}'
       - name: Select baseline display implementation
         if: matrix.version == 'baseline'
         run: |

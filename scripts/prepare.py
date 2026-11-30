@@ -1,5 +1,6 @@
 """Fetch the upstream QEMU WebAssembly binary pinned by its Git object ID."""
 import hashlib
+import html
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,24 @@ output.mkdir(exist_ok=True)
 for entry in ["disk-worker.mjs", "disk-panel.mjs", "display-controls.mjs", "network.html", "mac.html", "index.html", "creditos.html", "style.css", "web-theme.css", "app.js", "isolation-sw.js",
               "vm.mjs", "memory.mjs", "iso-boot.mjs", "profiles.mjs", "locale.mjs", "credits.mjs", "vga.mjs", "video.mjs", "monitor.mjs", "storage.mjs", "_headers", ".nojekyll"]:
     shutil.copy2(root / entry, output / entry)
+# Serve the profile image from Pages alongside the isolated console.
+avatar_url = "https://avatars.githubusercontent.com/u/359915261?v=4&s=160"
+with urllib.request.urlopen(avatar_url, timeout=30) as response:
+    avatar = response.read()
+if avatar.startswith(b"\x89PNG\r\n\x1a\n"):
+    logo = "hydra-labs.png"
+elif avatar.startswith(b"\xff\xd8\xff"):
+    logo = "hydra-labs.jpg"
+elif avatar.startswith((b"GIF87a", b"GIF89a")):
+    logo = "hydra-labs.gif"
+elif avatar.startswith(b"RIFF") and avatar[8:12] == b"WEBP":
+    logo = "hydra-labs.webp"
+else:
+    raise ValueError("Unrecognized GitHub avatar image format")
+(output / logo).write_bytes(avatar)
+index = output / "index.html"
+index.write_text(index.read_text().replace(html.escape(avatar_url), "./" + logo))
+
 for directory in ["runtime", "rom", "licenses"]:
     shutil.copytree(root / directory, output / directory, dirs_exist_ok=True)
 target = output / "runtime" / name

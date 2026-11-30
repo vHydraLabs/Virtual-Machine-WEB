@@ -7,6 +7,18 @@ const {chromium} = require("playwright");
     page.on("pageerror", err => console.error(err));
     await page.goto("http://127.0.0.1:8181/Virtual-Machine-WEB/");
     await page.waitForSelector("#start:enabled");
+    async function checkLogo() {
+      const logo=page.locator(".wordmark .brand-logo");
+      await logo.waitFor({state:"visible"});
+      const visible=await logo.evaluate(async img=>{
+        await img.decode();
+        const box=img.getBoundingClientRect();
+        return img.naturalWidth>0 && new URL(img.currentSrc).origin===location.origin &&
+          box.width>=40 && box.left>=0 && box.right<=innerWidth;
+      });
+      if(!visible) throw Error("The Hydra Labs profile logo is missing from the header");
+    }
+    await checkLogo();
     if (await page.locator("html").getAttribute("lang")!=="en" || (await page.locator("#start").innerText())!=="Start machine")
       throw Error("English is not the default language.");
     await page.locator("#language").selectOption("es");
@@ -34,6 +46,7 @@ const {chromium} = require("playwright");
     await checkTheme("#disksDialog");
     await page.click("#closeDisks");
     await page.setViewportSize({width:390,height:844});
+    await checkLogo();
     await checkTheme(".tabbar");
     await page.click("#tabSettings");
     await page.waitForSelector(".settings:visible");

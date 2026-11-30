@@ -46,6 +46,13 @@ input::placeholder { color: white; opacity: .7; }
 }
 .traces { outline: none; border-style: dashed; }
 .hydra-mark b { background: white; }
+.wordmark .brand-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  border: 1px solid white;
+  border-radius: 9px;
+}
 
 .tabbar button[aria-current="page"], .expand-view[aria-pressed="true"] {
   outline: 1px solid white;

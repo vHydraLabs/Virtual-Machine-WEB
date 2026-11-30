@@ -58,3 +58,12 @@ jobs:
           curl --fail --location --retry 6 --retry-all-errors --retry-delay 5 "$PUBLIC_URL" -o "$RUNNER_TEMP/console.html"
           grep -F 'id="start"' "$RUNNER_TEMP/console.html"
           curl --fail --head "${PUBLIC_URL%/}/runtime/qemu-system-x86_64.wasm"
+      - uses: actions/checkout@v4
+      - name: Verify the profile logo on the public site
+        env:
+          PUBLIC_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          node scripts/check-public-logo.cjs

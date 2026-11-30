@@ -17,19 +17,20 @@ for entry in ["disk-worker.mjs", "disk-panel.mjs", "display-controls.mjs", "netw
               "vm.mjs", "memory.mjs", "iso-boot.mjs", "profiles.mjs", "locale.mjs", "credits.mjs", "vga.mjs", "video.mjs", "monitor.mjs", "storage.mjs", "_headers", ".nojekyll"]:
     shutil.copy2(root / entry, output / entry)
 # Serve the profile image from Pages alongside the isolated console.
-avatar_url = "https://avatars.githubusercontent.com/u/359915261?v=4&s=160"
+avatar_url = "https://avatars.githubusercontent.com/u/359915261?v=4&s=320"
 with urllib.request.urlopen(avatar_url, timeout=30) as response:
     avatar = response.read()
 if avatar.startswith(b"\x89PNG\r\n\x1a\n"):
-    logo = "hydra-labs.png"
+    extension = "png"
 elif avatar.startswith(b"\xff\xd8\xff"):
-    logo = "hydra-labs.jpg"
+    extension = "jpg"
 elif avatar.startswith((b"GIF87a", b"GIF89a")):
-    logo = "hydra-labs.gif"
+    extension = "gif"
 elif avatar.startswith(b"RIFF") and avatar[8:12] == b"WEBP":
-    logo = "hydra-labs.webp"
+    extension = "webp"
 else:
     raise ValueError("Unrecognized GitHub avatar image format")
+logo = f"hydra-labs-{hashlib.sha256(avatar).hexdigest()[:12]}.{extension}"
 (output / logo).write_bytes(avatar)
 index = output / "index.html"
 index.write_text(index.read_text().replace(html.escape(avatar_url), "./" + logo))

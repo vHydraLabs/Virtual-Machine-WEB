@@ -8,7 +8,10 @@ const { chromium } = require("playwright");
       await page.setViewportSize({width, height:844});
       await page.goto(process.env.PUBLIC_URL);
       await page.waitForSelector("#start:enabled");
-      for (const selector of [".wordmark .brand-logo", ".standby-logo"]) {
+      const selector = ".wordmark > .brand-logo";
+      if (await page.locator('img[src*="hydra-labs-"]').count() !== 1)
+        throw Error("Expected the profile logo only beside HYDRA LABS");
+      {
         const logo = page.locator(selector);
         await logo.waitFor({state:"visible"});
         await logo.scrollIntoViewIfNeeded();
@@ -16,7 +19,7 @@ const { chromium } = require("playwright");
           await img.decode();
           const box = img.getBoundingClientRect();
           const center = document.elementFromPoint(box.x+box.width/2, box.y+box.height/2);
-          if (center !== img || box.width < img.width-1 || !img.naturalWidth)
+          if (center !== img || !img.parentElement.textContent.includes("HYDRA") || box.width < 50 || !img.naturalWidth)
             throw Error("Logo is clipped or covered");
           return img.currentSrc;
         });

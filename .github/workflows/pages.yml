@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node scripts/test-shared-video.mjs
       - run: python3 scripts/prepare.py
       - name: Verificar el arranque y el teclado en Chromium
         run: |

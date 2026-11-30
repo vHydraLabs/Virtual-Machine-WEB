@@ -1,0 +1,49 @@
+name: Browser VM video benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'shared-video.mjs'
+      - 'vga.mjs'
+      - 'video.mjs'
+      - 'vm.mjs'
+      - 'runtime/qemu.mjs'
+      - 'scripts/bench-video.cjs'
+      - 'scripts/video-probe.S'
+      - '.github/workflows/video-rate.yml'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [baseline, candidate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 scripts/prepare.py
+      - name: Select baseline display implementation
+        if: matrix.version == 'baseline'
+        run: |
+          for file in app.js video.mjs vm.mjs vga.mjs runtime/qemu.mjs; do
+            git show cd42aea5d2f334d21a078f5ea3eb505987c77fc3:"$file" > "dist/$file"
+          done
+      - name: Measure changing guest pixels at 1024 × 768
+        env:
+          EXPECT_SHARED: ${{ matrix.version == 'candidate' && '1' || '0' }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          python3 -m http.server 8181 --bind 127.0.0.1 --directory dist &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          node scripts/bench-video.cjs

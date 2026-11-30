@@ -280,6 +280,20 @@ function preRun() {
 }
 
 function initRuntime() {
+ // The verified engine (fef74e96) puts pci_vga_bochs_read in slot 1312.
+ // Observe its first ordinary MMIO read to get the stdvga device's address.
+ // Restore the real callback immediately, before forwarding that read.
+ if (Module["onVbeRegisters"]) {
+  const slot = 1312;
+  const original = wasmTable.get(slot);
+  const observe = (state, addr, size) => {
+   setWasmTableEntry(slot, original);
+   const value = original(state, addr, size);
+   Module["onVbeRegisters"]((state >>> 0) + 2302); // VGACommonState.vbe_regs
+   return value;
+  };
+  setWasmTableEntry(slot, convertJsFunctionToWasm(observe, "jiji"));
+ }
  runtimeInitialized = true;
  if (ENVIRONMENT_IS_PTHREAD) return;
  if (!Module["noFSInit"] && !FS.init.initialized) FS.init();
@@ -3916,7 +3930,7 @@ var PThread = {
    worker.on("error", e => worker.onerror(e));
   }
   var handlers = [];
-  var knownHandlers = [ "onExit", "onAbort", "print", "printErr" ];
+  var knownHandlers = [ "onExit", "onAbort", "print", "printErr", "onVbeRegisters" ];
   for (var handler of knownHandlers) {
    if (Module.hasOwnProperty(handler)) {
     handlers.push(handler);

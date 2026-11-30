@@ -8,7 +8,8 @@ const planarModes={0x0d:[320,200],0x0e:[640,200],0x10:[640,350],0x12:[640,480]};
 const word = (bytes,at) => bytes[at] | bytes[at+1]<<8;
 
 export class VgaDisplay {
-  constructor(module,monitor) {
+  constructor(module,monitor,modeInterval=200) {
+    this.modeInterval=modeInterval;
     this.module=module; this.monitor=monitor; this.nextProbe=0; this.nextMode=0; this.state="waiting";
   }
   async hostAddress(physical) {
@@ -34,12 +35,20 @@ export class VgaDisplay {
       await this.discover();
       if (!this.vram) return;
     }
-    if (now>=this.nextMode) {
-      this.nextMode=now+200;
+    if(this.registerView) {
+      this.mode.set(this.registerView);
+    } else if (now>=this.nextMode) {
+      this.nextMode=now+(this.packed ? this.modeInterval : 200);
       await this.monitor.command("pmemsave",{val:this.registerAddress,size:20,filename:"/vbe.reg"},null);
       this.mode=this.module.FS.readFile("/vbe.reg");
+      const hint=this.module.vbeRegisterAddress, heap=this.module.HEAPU8;
+      if(hint>0 && !(hint%2) && hint+20<=heap.length && (word(this.mode,0)&0xfff0)===0xb0c0 && (word(this.mode,8)&1)) {
+        const candidate=heap.subarray(hint,hint+20);
+        if([0,2,4,6,8,12].every(at=>word(candidate,at)===word(this.mode,at))) this.registerView=candidate;
+      }
     }
     const heap=this.module.HEAPU8, mode=this.mode;
+    this.packed=false;
     if (word(mode,8)&1) {
       const width=word(mode,2),height=word(mode,4),depth=word(mode,6);
       const bytes=Math.ceil(depth/8),stride=(word(mode,12)||width)*bytes;
@@ -50,6 +59,7 @@ export class VgaDisplay {
       this.state="ready";
       this.textSignature=null;
       if (bytes>=3 && stride===width*bytes) {
+        this.packed=true;
         const start=this.vram+offset;
         return {width,height,rgb:heap.subarray(start,start+height*stride),format:bytes===4?"bgrx":"bgr"};
       }

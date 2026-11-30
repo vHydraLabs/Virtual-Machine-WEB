@@ -1,3 +1,4 @@
+import {SharedDisplay} from "./shared-video.mjs";
 import {setupDisks} from "./disk-panel.mjs";
 import {setupDisplayControls} from "./display-controls.mjs";
 import {notice,setupLanguage,text} from "./locale.mjs";
@@ -16,6 +17,8 @@ function refreshLanguage() {
   update();
 }
 let ready = false, worker, running = false, video, frames = 0;
+const frameGaps=new Float32Array(256);
+let lastDraw=0,gapCount=0;
 let linkState="";
 function renderLink() {
   const labels={up:["Ethernet connected","Ethernet conectada"],down:["Gateway disconnected","Pasarela desconectada"],pending:["Connecting to gateway…","Conectando a la pasarela…"]};
@@ -41,11 +44,22 @@ function update() {
     text("The disk stays in this browser. Manage it in Virtual disks.","El disco se guarda en este navegador. Administralo en Discos virtuales.");
   document.body.dataset.running = String(running);
 }
+function drawFrame(frame) {
+  video.draw(frame); frames++;
+  const now=performance.now();
+  if(lastDraw && gapCount<frameGaps.length) frameGaps[gapCount++]=now-lastDraw;
+  lastDraw=now;
+  const info=frame.width+" × "+frame.height+" · "+video.name;
+  if(el("engineInfo").textContent!==info) el("engineInfo").textContent=info;
+  if(el("screen").hidden){el("empty").hidden=true; el("screen").hidden=false;}
+}
+const sharedDisplay=new SharedDisplay(drawFrame,error=>stop(error.message,error.es));
 function stop(message,es) {
+  sharedDisplay.stop();
   linkState="";renderLink();
   currentError=[message,es];
   worker?.terminate(); worker = undefined; running = false;
-  video?.reset(); frames = 0;
+  video?.reset(); frames=0;lastDraw=gapCount=0;
   keysDown.clear(); buttonsDown.clear();
   el("screen").hidden = true; el("empty").hidden = false; el("fps").textContent = "";
   el("engineInfo").textContent = text("Running locally","Ejecución local");
@@ -120,12 +134,14 @@ el("start").onclick = async () => {
         case "probe": document.body.dataset.probeTail = data.tail; return;
         case "displayStatus":
           displayState=data.state;lastHeartbeat=performance.now();return;
+        case "sharedDisplay":
+          try {sharedDisplay.set(data);} catch(error){stop(error.message,error.es);}
+          return;
+        case "endSharedDisplay": sharedDisplay.stop(); return;
         case "frame":
           lastHeartbeat=performance.now();
           try {
-            video.draw(data); frames++;
-            el("empty").hidden = true; el("screen").hidden = false;
-            el("engineInfo").textContent = data.width + " × " + data.height + " · " + video.name;
+            drawFrame(data);
             vm.postMessage({type:"painted",buffer:data.buffer},[data.buffer]);
           } catch (error) {stop(error.message,error.es);}
       }
@@ -147,11 +163,21 @@ setInterval(() => {
     else if (displayState==="waiting") value=text("Waiting for guest display","Esperando la pantalla del invitado");
     else if(now-lastSerial<4000) value=text("Boot log active","Registro de arranque activo");
     else value=text("No screen changes","Sin cambios en la pantalla");
+    if(frames && gapCount){
+      const gaps=frameGaps.slice(0,gapCount).sort();
+      const p95=gaps[Math.ceil(gaps.length*.95)-1].toFixed(1);
+      el("fps").title=text("Distinct guest frames drawn · p95 interval ","Cuadros distintos dibujados · intervalo p95 ")+p95+" ms";
+    } else {
+      el("fps").title=text("Distinct guest frames drawn per second","Cuadros distintos dibujados por segundo");
+    }
     el("fps").textContent=value;
   }
-  lastSample = now; frames = 0;
+  lastSample=now;frames=gapCount=0;
 },1000);
-document.addEventListener("visibilitychange", () => worker?.postMessage({type:"visible",value:!document.hidden}));
+document.addEventListener("visibilitychange",()=>{
+  worker?.postMessage({type:"visible",value:!document.hidden});
+  if(!document.hidden) sharedDisplay.resume();
+});
 el("power").onclick = () => {worker?.postMessage({type:"power"}); status("Requesting shutdown…","Solicitando apagado…");};
 el("force").onclick = () => {
   if (worker && (!running || confirm(text("Force power off? The guest may lose unsaved changes.","¿Forzar el apagado? El sistema invitado puede perder cambios pendientes.")))) {

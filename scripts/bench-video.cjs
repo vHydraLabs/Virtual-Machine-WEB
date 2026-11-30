@@ -28,11 +28,23 @@ const original=fs.readFileSync(floppy);
             return result;
           };
           window.drawTimes=times;
+          const raf=window.requestAnimationFrame.bind(window);
+          const profile=window.rafProfile=[];
+          let regs,memory,vram;
+          window.requestAnimationFrame=callback=>raf(stamp=>{
+            const begin=performance.now();
+            callback(stamp);
+            if(callback.name==="bound tick" && document.querySelector("#screen").width===1024) {
+              const counter=memory && new Uint16Array(memory,vram,1)[0];
+              profile.push([begin,performance.now()-begin,counter]);
+            }
+          });
           const WorkerImpl=window.Worker;
           window.Worker=class extends WorkerImpl {
             constructor(...args){
               super(...args);
               this.addEventListener("message",({data})=>{
+                if(data.type==="sharedDisplay") {memory=data.memory || memory; vram=data.vram; regs=data.regs;}
                 if(data.type==="sharedDisplay" && data.memory) window.benchShared=!!data.regs;
                 if(data.type==="sharedDisplay" && data.regs) window.benchShared=true;
               });
@@ -53,7 +65,11 @@ const original=fs.readFileSync(floppy);
         const result=await page.evaluate(start=>{
           const end=performance.now(),times=window.drawTimes.filter(t=>t>=start);
           const gaps=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
-          return {liveRegisters:!!window.benchShared,frames:times.length,seconds:(end-start)/1000,fps:times.length*1000/(end-start),
+          const raf=window.rafProfile.filter(v=>v[0]>=start);
+          const proc=raf.map(v=>v[1]).sort((a,b)=>a-b);
+          const counter=raf.length ? (raf[raf.length-1][2]-raf[0][2])&65535 : 0;
+          return {rafHz:raf.length*1000/(end-start),p95TickMs:proc[Math.ceil(proc.length*.95)-1],
+            guestTicksHz:counter*1000/(end-start),liveRegisters:!!window.benchShared,frames:times.length,seconds:(end-start)/1000,fps:times.length*1000/(end-start),
             p95ms:gaps[Math.ceil(gaps.length*.95)-1]};
         },start);
         console.log(name,JSON.stringify(result));

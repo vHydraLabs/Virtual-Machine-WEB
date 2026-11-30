@@ -50,6 +50,8 @@ export function createVideo(canvas) {
   },draw(frame){
     const rgba=frame.format==="bgrx", channels=rgba?gl.RGBA:gl.RGB;
     const slot=frame.slot ?? 0;
+    const fullDraw=slot!==shownSlot || width!==frame.width || height!==frame.height ||
+      format!==frame.format || frame.rows===frame.height;
     if(!textures[slot]) {
       textures[slot]=gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D,textures[slot]); shownSlot=slot;
@@ -70,6 +72,13 @@ export function createVideo(canvas) {
       const pixels=new Uint8Array(frame.buffer,frame.byteOffset || 0,width*frame.rows*(rgba?4:3));
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,frame.top,width,frame.rows,channels,gl.UNSIGNED_BYTE,pixels);
     }
+    // The context preserves the drawing buffer. Restrict rasterization to the
+    // damaged rows unless a page flip or mode change replaced the whole image.
+    if(!fullDraw) {
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0,height-frame.top-frame.rows,width,frame.rows);
+    }
     gl.drawArrays(gl.TRIANGLES,0,3);
+    if(!fullDraw) gl.disable(gl.SCISSOR_TEST);
   }};
 }

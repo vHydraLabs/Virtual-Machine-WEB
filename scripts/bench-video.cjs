@@ -2,23 +2,21 @@
 // The PIT is set to ~240 Hz so the guest can supply more than 120 changes/s.
 const fs=require("node:fs");
 const {chromium}=require("playwright");
-const setMode="b8024f bb1801 cd10 b800a0 8ec0 fc ";
-const timer="b036 e643 b86c13 e640 88e0 e640 fb ";
-const workloads={
-  stripe:setMode+timer+"31c0 054108 31ff b90020 f3ab f4 ebf3",
-  flip:setMode+"be2400 bace01 b80500 ef 42 89f0 ef 31ff b87777 b90080 f3ab 46 83fe48 72e5 "+
-    timer+"bace01 b80900 ef 42 31c0 350003 ef f4 ebf9"
-};
+const os=require("node:os");
+const path=require("node:path");
+const {execFileSync}=require("node:child_process");
+const scratch=fs.mkdtempSync(path.join(os.tmpdir(),"hydra-video-"));
+const floppy="dist/rom/probe.bin";
+const original=fs.readFileSync(floppy);
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,
     args:["--enable-unsafe-swiftshader","--disable-gpu-vsync","--disable-frame-rate-limit"]});
   try {
-    for(const [name,program] of Object.entries(workloads)) {
-      const sector=Buffer.alloc(512);
-      Buffer.from(program.replace(/ /g,""),"hex").copy(sector);
-      sector.writeUInt16LE(0xaa55,510);
-      fs.writeFileSync("dist/rom/probe.bin",sector);
+    for(const name of ["stripe","flip"]) {
+      const object=path.join(scratch,"probe.o");
+      execFileSync("as",["--32","--defsym","FLIP="+Number(name==="flip"),"scripts/video-probe.S","-o",object]);
+      execFileSync("objcopy",["-O","binary","-j",".text",object,floppy]);
       const page=await browser.newPage();
       try {
         await page.addInitScript(()=>{
@@ -30,6 +28,16 @@ const workloads={
             return result;
           };
           window.drawTimes=times;
+          const WorkerImpl=window.Worker;
+          window.Worker=class extends WorkerImpl {
+            constructor(...args){
+              super(...args);
+              this.addEventListener("message",({data})=>{
+                if(data.type==="sharedDisplay" && data.memory) window.benchShared=!!data.regs;
+                if(data.type==="sharedDisplay" && data.regs) window.benchShared=true;
+              });
+            }
+          };
         });
         await page.goto("http://127.0.0.1:8181/");
         await page.waitForSelector("#start:enabled");
@@ -45,12 +53,12 @@ const workloads={
         const result=await page.evaluate(start=>{
           const end=performance.now(),times=window.drawTimes.filter(t=>t>=start);
           const gaps=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
-          return {frames:times.length,seconds:(end-start)/1000,fps:times.length*1000/(end-start),
+          return {liveRegisters:!!window.benchShared,frames:times.length,seconds:(end-start)/1000,fps:times.length*1000/(end-start),
             p95ms:gaps[Math.ceil(gaps.length*.95)-1]};
         },start);
         console.log(name,JSON.stringify(result));
         if(result.frames<3) throw Error("Missing animated guest frames");
       } finally {await page.close();}
     }
-  } finally {await browser.close();}
+  } finally {fs.writeFileSync(floppy,original);fs.rmSync(scratch,{recursive:true,force:true});await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

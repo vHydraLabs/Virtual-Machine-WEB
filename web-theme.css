@@ -64,3 +64,7 @@ button:enabled:hover, summary:hover { text-decoration: underline; text-underline
   outline-offset: -3px;
 }
 :focus-visible { outline: 2px solid white; outline-offset: 2px; }
+
+#bootLog { margin: .75rem 0; min-width: 0; }
+#bootLog summary { cursor: pointer; }
+#bootLines { max-height: 10rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: .75rem; border: 1px solid currentColor; font: .8rem/1.4 monospace; }

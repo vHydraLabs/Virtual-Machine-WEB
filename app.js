@@ -83,6 +83,7 @@ el("start").onclick = async () => {
     video ??= createVideo(el("screen"));
     if (worker) return;
     document.body.dataset.booted = "false"; document.body.dataset.probeTail = ""; document.body.dataset.kernelStage = "";
+    el("bootLog").hidden=true; el("bootLog").open=false; el("bootLines").textContent="";
     const vm = worker = new Worker(new URL("./vm.mjs",import.meta.url),{type:"module"});
     vm.onerror = e => {if (worker === vm) stop(e.message || "The QEMU worker failed.",e.message || "Falló el worker de QEMU.");};
     vm.onmessage = ({data}) => {
@@ -96,11 +97,23 @@ el("start").onclick = async () => {
         case "phase": status(data.message,data.es); return;
         case "running":
           running = true; status("Running · "+data.ram+" MiB","Encendida · "+data.ram+" MiB"); update();
+          if(data.direct) {
+            el("bootLog").hidden=false; el("bootLog").open=true;
+            status("Waiting for the Raye kernel","Esperando al kernel de Raye");
+          }
           if (data.gib) el("disk").value = String(data.gib);
           el("viewport").focus(); return;
+        case "bootLog": {
+          const log=el("bootLines");
+          const follow=log.scrollHeight-log.clientHeight-log.scrollTop<8;
+          const clean=data.chunk.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b-\x1f\x7f]/g,"");
+          log.textContent=(log.textContent+clean).slice(-32768);
+          if(follow) log.scrollTop=log.scrollHeight;
+          return;
+        }
         case "kernel":
           document.body.dataset.kernelStage = data.stage;
-          status(data.stage==="linux"?"Raye kernel started":"Raye started the live system",data.stage==="linux"?"Kernel de Raye iniciado":"Raye inició el sistema live");
+          status(data.stage==="linux"?"Raye kernel started":"Raye reached early userspace",data.stage==="linux"?"Kernel de Raye iniciado":"Raye llegó al inicio del sistema de usuarios");
           return;
         case "booted": document.body.dataset.booted = "true"; return;
         case "probe": document.body.dataset.probeTail = data.tail; return;

@@ -79,9 +79,10 @@ function publishChanges({width,height,rgb,format="rgb"}) {
 }
 async function watchKernel() {
   let tail="", stage=0;
-  while(active && stage<2) {
+  while(active) {
     const chunk=await monitor.command("ringbuf-read",{device:"bootlog",size:65536},null);
     if(!active) return;
+    if(chunk) post("bootLog",{chunk});
     tail+=chunk;
     const panic=/Kernel panic - not syncing: ([^\r\n]+)[\r\n]/.exec(tail);
     if(panic) {
@@ -89,9 +90,9 @@ async function watchKernel() {
       return;
     }
     if(stage===0 && tail.includes("Linux version ")) {stage=1;post("kernel",{stage:"linux"});}
-    if(/Run \/init as init process|systemd\[1\]/.test(tail)) {stage=2;post("kernel",{stage:"userspace"});}
+    if(stage<2 && /Run \/init as init process|systemd\[1\]/.test(tail)) {stage=2;post("kernel",{stage:"userspace"});}
     tail=tail.slice(-256);
-    if(stage<2) await wait(1000);
+    await wait(stage<2 ? 1000 : 3000);
   }
 }
 let acknowledgeFrame;
@@ -170,7 +171,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
     if(iso) args.push("-drive","file=/cd.iso,format=raw,media=cdrom,if=ide,index=2,readonly=on","-boot",direct?"order=c":"order=c,once=d");
     else args.push("-boot","order=c");
     if(direct) {
-      args.push("-kernel","/vmlinuz","-initrd","/initrd","-append","boot=casper noprompt nopersistent raye.try nomodeset vga=0x318 console=ttyS0,115200 console=tty0 ---");
+      args.push("-kernel","/vmlinuz","-initrd","/initrd","-append","boot=casper noprompt nopersistent raye.try vga=normal console=ttyS0,115200 console=tty0 ---");
     }
   }
   let stderr="";
@@ -179,7 +180,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
   monitor=new Monitor(async()=>{
     try {
       await monitor.command("qmp_capabilities",{},90000);
-      clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib,ram});
+      clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib,ram,direct:!!direct});
       if(direct) watchKernel().catch(error=>console.warn("Guest serial:",error.message));
       await capture(target);
     }catch(e){finish(lastError?Error(lastError):e);}
@@ -209,7 +210,16 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
         fs.writeFile("/vmlinuz",new Uint8Array(bootImages[0]),{canOwn:true});
         fs.writeFile("/initrd",new Uint8Array(bootImages[1]),{canOwn:true});
       }
-      const poll=mod.TTY.stream_ops.poll;
+      // QMP's stdio chardev is nonblocking. If it drains the queue between
+      // poll and read, EAGAIN returns control to QEMU's device loop. A blocking
+      // PTY read here would also stop timers, video and subsequent QMP replies.
+      const tty=mod.TTY.stream_ops;
+      const read=tty.read;
+      tty.read=(stream,buffer,offset,length)=>{
+        if(length && !monitor.readable) throw new fs.ErrnoError(6); // WASI EAGAIN
+        return read(stream,buffer,offset,length);
+      };
+      const poll=tty.poll;
       mod.TTY.stream_ops.poll=(stream,timeout)=>monitor.readable?poll(stream,timeout):4;
     }],
     stderr:byte=>{

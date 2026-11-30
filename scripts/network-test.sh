@@ -15,7 +15,7 @@ LABEL ethernet
 CFG
 export HYDRA_NETWORK_ISO="$RUNNER_TEMP/network.iso"
 xorriso -as mkisofs -quiet -b isolinux.bin -no-emul-boot -boot-load-size 4 -boot-info-table -o "$HYDRA_NETWORK_ISO" .
-GOBIN="$RUNNER_TEMP/bin" go install github.com/ktock/container2wasm/cmd/c2w-net@v0.8.4
+GOBIN="$RUNNER_TEMP/bin" go install github.com/ktock/container2wasm/cmd/c2w-net@b2189feb7b80bc351ec20a9b4cdb046ad1466a5c
 "$RUNNER_TEMP/bin/c2w-net" --listen-ws 127.0.0.1:9999 >"$RUNNER_TEMP/ethernet.log" 2>&1 &
 gateway=$!
 trap 'kill "$gateway" 2>/dev/null || true' EXIT

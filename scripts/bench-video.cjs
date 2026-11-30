@@ -20,14 +20,31 @@ const original=fs.readFileSync(floppy);
       const page=await browser.newPage();
       try {
         await page.addInitScript(()=>{
-          const times=[];
-          const draw=WebGL2RenderingContext.prototype.drawArrays;
-          WebGL2RenderingContext.prototype.drawArrays=function(...args){
+          const times=[],distinct=[];
+          const gl=WebGL2RenderingContext.prototype;
+          const bind=gl.bindTexture, upload=gl.texSubImage2D, draw=gl.drawArrays;
+          let bound,last;
+          const markers=new WeakMap();
+          gl.bindTexture=function(target,texture){
+            if(target===this.TEXTURE_2D) bound=texture;
+            return bind.call(this,target,texture);
+          };
+          gl.texSubImage2D=function(...args){
+            const pixels=args[8];
+            if(bound && args[2]===0 && args[3]===0 && pixels instanceof Uint8Array && pixels.length>=2)
+              markers.set(bound,pixels[0] | pixels[1]<<8);
+            return upload.apply(this,args);
+          };
+          gl.drawArrays=function(...args){
             const result=draw.apply(this,args);
-            if(this.canvas.width===1024 && this.canvas.height===768) times.push(performance.now());
+            if(this.canvas.width===1024 && this.canvas.height===768) {
+              const t=performance.now(), marker=markers.get(bound);
+              times.push(t);
+              if(marker!==undefined && marker!==last) {distinct.push(t);last=marker;}
+            }
             return result;
           };
-          window.drawTimes=times;
+          window.drawTimes=times;window.distinctTimes=distinct;
           let memory,vram;
           window.guestCounter=()=>memory ? new Uint16Array(memory,vram,1)[0] : null;
           const WorkerImpl=window.Worker;
@@ -52,16 +69,33 @@ const original=fs.readFileSync(floppy);
         if(error) throw Error(error);
         await page.waitForTimeout(2000);
         const start=await page.evaluate(()=>({time:performance.now(),counter:window.guestCounter()}));
-        await page.waitForTimeout(8000);
+        await page.waitForTimeout(30000);
         const result=await page.evaluate(start=>{
-          const end=performance.now(),times=window.drawTimes.filter(t=>t>=start.time);
+          const end=performance.now(),times=window.distinctTimes.filter(t=>t>=start.time);
           const gaps=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
           const counter=(window.guestCounter()-start.counter)&65535;
-          return {guestTicksHz:counter*1000/(end-start.time),liveRegisters:!!window.benchShared,frames:times.length,seconds:(end-start.time)/1000,fps:times.length*1000/(end-start.time),
+          const windows=Array.from({length:30},(_,i)=>times.filter(t=>t>=start.time+1000*i && t<start.time+1000*(i+1)).length);
+          return {minOneSecond:Math.min(...windows),submitted:window.drawTimes.filter(t=>t>=start.time).length,
+            guestTicksHz:counter*1000/(end-start.time),liveRegisters:!!window.benchShared,frames:times.length,seconds:(end-start.time)/1000,fps:times.length*1000/(end-start.time),
             p95ms:gaps[Math.ceil(gaps.length*.95)-1]};
         },start);
         console.log(name,JSON.stringify(result));
-        if(result.frames<3) throw Error("Missing animated guest frames");
+        if(result.frames<3 || (process.env.EXPECT_SHARED==="1" && !result.liveRegisters))
+          throw Error("Missing animated guest pixels or live VGA register mapping");
+        if(name==="flip" && process.env.EXPECT_SHARED==="1") {
+          // Read the rendered background outside the animated band, after timing ends.
+          const colors=await page.evaluate(async()=>{
+            const screen=document.querySelector("#screen"),gl=screen.getContext("webgl2");
+            const p=new Uint8Array(4),colors=new Set();
+            for(let i=0;i<120 && colors.size<2;i++){
+              gl.readPixels(20,20,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);
+              colors.add(p[0]);await new Promise(r=>setTimeout(r,13));
+            }
+            return Array.from(colors);
+          });
+          console.log("Rendered background page values",colors);
+          if(!colors.includes(0) || !colors.includes(119)) throw Error("Expected both real VGA pages on the canvas");
+        }
       } finally {await page.close();}
     }
   } finally {fs.writeFileSync(floppy,original);fs.rmSync(scratch,{recursive:true,force:true});await browser.close();}

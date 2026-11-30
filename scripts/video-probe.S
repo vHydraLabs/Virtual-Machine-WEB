@@ -14,12 +14,25 @@ _start:
     mov ax, 0x4f02
     mov bx, 0x0118
     int 0x10
+    .macro dispi index, value
+    mov dx, 0x1ce
+    mov ax, \index
+    out dx, ax
+    inc dx
+    mov ax, \value
+    out dx, ax
+    .endm
+    dispi 4,0
+    dispi 1,1920
+    dispi 2,1080
+    dispi 3,32
+    dispi 4,1
     mov ax, 0xa000
     mov es, ax
     cld
 
 .if FLIP
-    mov si, 36
+    mov si, 126
 fill_page:
     mov dx, 0x1ce
     mov ax, 5
@@ -30,9 +43,14 @@ fill_page:
     xor di, di
     mov ax, 0x7777
     mov cx, 0x8000
+    cmp si,126
+    jne fill_bank
+    mov di, 0x9000
+    mov cx, 0x3800
+fill_bank:
     rep stosw
     inc si
-    cmp si, 72
+    cmp si, 254
     jb fill_page
 .endif
     mov al, 0x36
@@ -50,12 +68,15 @@ frame:
     mov ax, 5
     out dx, ax
     inc dx
-    imul ax, si, 36
+    imul ax, si, 126
     out dx, ax
 .endif
     inc bp
     mov ax, bp
     xor di, di
+    .if FLIP
+    imul di,si,0x9000
+    .endif
     mov cx, 0x2000
     rep stosw
 .if FLIP
@@ -63,7 +84,7 @@ frame:
     mov ax, 9
     out dx, ax
     inc dx
-    imul ax, si, 768
+    imul ax, si, 1080
     out dx, ax
 .endif
     hlt

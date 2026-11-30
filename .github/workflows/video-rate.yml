@@ -2,7 +2,7 @@ name: Browser VM video benchmark
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [perf/web-1080p-qa]
     paths:
       - 'shared-video.mjs'
       - 'vga.mjs'
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [baseline, candidate]
+        version: [candidate]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -36,7 +36,7 @@ jobs:
           for file in app.js video.mjs vm.mjs vga.mjs runtime/qemu.mjs; do
             git show cd42aea5d2f334d21a078f5ea3eb505987c77fc3:"$file" > "dist/$file"
           done
-      - name: Measure changing guest pixels at 1024 × 768
+      - name: Measure changing guest pixels at 1920 × 1080
         env:
           EXPECT_SHARED: ${{ matrix.version == 'candidate' && '1' || '0' }}
         run: |

@@ -37,7 +37,7 @@ const original=fs.readFileSync(floppy);
           };
           gl.drawArrays=function(...args){
             const result=draw.apply(this,args);
-            if(this.canvas.width===1024 && this.canvas.height===768) {
+            if(this.canvas.width===1920 && this.canvas.height===1080) {
               const t=performance.now(), marker=markers.get(bound);
               times.push(t);
               if(marker!==undefined && marker!==last) {distinct.push(t);last=marker;}

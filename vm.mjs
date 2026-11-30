@@ -94,11 +94,17 @@ async function watchKernel() {
     if(stage<2) await wait(1000);
   }
 }
-async function capture() {
+let acknowledgeFrame;
+async function capture(target) {
+  const interval=1000/target;
+  let deadline=performance.now();
   let nextHeartbeat=0;
   const display=new VgaDisplay(moduleInstance,monitor);
   while(active) {
-    if(shown&&!frameInFlight) {
+    if(!shown) { await wait(200); deadline=performance.now(); continue; }
+    if(frameInFlight) await new Promise(resolve=>{acknowledgeFrame=resolve;});
+    if(!active) return;
+    {
       const frame=await display.getFrame();
       if (!active) return;
       if (frame) publishChanges(frame);
@@ -115,12 +121,31 @@ async function capture() {
         }
       }
     }
-    await wait(shown?16:200);
+    // Capture work consumes the current frame budget. Skip expired deadlines.
+    deadline+=interval;
+    const now=performance.now();
+    if(deadline<now) deadline=now;
+    await wait(Math.max(0,deadline-now));
   }
 }
-async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
+function networkOptions(mode,adapter,endpoint,profile) {
+  if(mode==="off") return {args:["-nic","none"]};
+  if(mode!=="relay" || !["auto","e1000","virtio-net-pci","rtl8139"].includes(adapter))
+    throw notice("Invalid Ethernet settings.","Configuración Ethernet no válida.");
+  let url;
+  try {url=new URL(endpoint);} catch {}
+  if(!url || url.username || url.password || url.hash ||
+     !(url.protocol==="wss:" || (url.protocol==="ws:" && ["localhost","127.0.0.1","[::1]"].includes(url.hostname))))
+    throw notice("Use a wss:// gateway, or ws:// on localhost.","Usá wss:// o una URL ws:// en localhost.");
+  const model=adapter==="auto" ? (profile==="xp"?"rtl8139":profile==="linux"?"virtio-net-pci":"e1000") : adapter;
+  return {websocket:{url:url.href,subprotocol:null},args:["-netdev","socket,id=eth0,connect=127.0.0.1:8888",
+    "-device",model+",netdev=eth0,mac=02:00:00:00:00:01,romfile="]};
+}
+async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="off",adapter="auto",relay,cache=32,target=60}) {
   if(![1,2].includes(cores)||!diskSizes.includes(gib)||!Object.hasOwn(profiles,profile))
     throw notice("Invalid machine configuration.","Configuración no válida.");
+  if(![16,32,64].includes(cache) || ![30,60,120].includes(target)) throw notice("Invalid video or CPU setting.","Ajuste de video o CPU no válido.");
+  const net=networkOptions(network,adapter,relay,profile);
   diagnostic=profile==="test";shown=true;
   post("phase",{message:"Loading QEMU…",es:"Cargando QEMU…"});
   const direct=profile==="linux" && bootMode!=="bios" ? await rayeBootFiles(iso) : null;
@@ -138,7 +163,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
   // Raye uses the kernel's software bit count on this wasm TCG build.
   // Its POPCNT path miscounts netlink operation flags during genl_init.
   const cpu=direct ? "max,-popcnt" : "max";
-  const args=["-machine","pc","-accel","tcg,tb-size=32","-cpu",cpu,"-smp",String(cores),...ramArgs(ram),"-L","/rom","-display","none","-vga","std","-nic","none",...(direct?["-chardev","ringbuf,id=bootlog,size=65536","-serial","chardev:bootlog"]:["-serial","none"]),"-monitor","none","-qmp","stdio","-usb","-device","usb-tablet"];
+  const args=["-machine","pc","-accel","tcg,tb-size="+cache,"-cpu",cpu,"-smp",String(cores),...ramArgs(ram),"-L","/rom","-display","none","-vga","std",...net.args,...(direct?["-chardev","ringbuf,id=bootlog,size=65536","-serial","chardev:bootlog"]:["-serial","none"]),"-monitor","none","-qmp","stdio","-usb","-device","usb-tablet"];
   if(diagnostic) args.push("-drive","file=/rom/probe.img,if=floppy,format=raw,readonly=on","-boot","order=a","-debugcon","file:/probe.log");
   else {
     args.push("-drive","file=/disk.raw,format=raw,if=ide,index=0");
@@ -156,11 +181,19 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode}) {
       await monitor.command("qmp_capabilities",{},90000);
       clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib,ram});
       if(direct) watchKernel().catch(error=>console.warn("Guest serial:",error.message));
-      await capture();
+      await capture(target);
     }catch(e){finish(lastError?Error(lastError):e);}
   },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Shutting down…",es:"Apagando…"});});
   bootTimer=setTimeout(()=>finish(lastError?Error(lastError):notice("QEMU did not start its monitor. Try less memory or an up-to-date desktop browser.","QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);
   moduleInstance=await startQemu({
+    websocket:net.websocket,
+    onRuntimeInitialized() {
+      if(net.websocket) {
+        net.websocket.on("open",()=>post("network",{state:"up"}));
+        net.websocket.on("error",()=>post("network",{state:"down"}));
+        net.websocket.on("close",()=>post("network",{state:"down"}));
+      }
+    },
     wasmMemory:memory,wasmBinary:binary,arguments:args,pty:monitor,mainScriptUrlOrBlob:new URL("qemu.mjs",runtime).href,
     locateFile:name=>new URL(name,runtime).href,
     preRun:[mod=>{
@@ -192,7 +225,7 @@ self.onmessage=async({data})=>{
   try{
     if(data.type==="start"){await boot(data);return;}
     if(data.type==="visible"){shown=data.value;return;}
-    if(data.type==="painted"){transferBuffer=data.buffer;frameInFlight=false;return;}
+    if(data.type==="painted"){transferBuffer=data.buffer;frameInFlight=false;acknowledgeFrame?.();acknowledgeFrame=null;return;}
     if(data.type==="force"){if(active) await monitor.command("quit");finish();return;}
     if(!active)return;
     if(data.type==="power")await monitor.command("system_powerdown");

@@ -5,10 +5,10 @@ import sys
 
 def diagnostic_sector():
     # Write a known marker (our own boot sector) to sector 1 of the disposable IDE disk.
-    # Then request a banked VBE mode and draw a white stripe in VGA memory.
+    # Draw a white stripe in VBE mode and animate one pixel every 10 ms of guest time.
     code = bytes.fromhex(
         "fa 31c0 8ed0 bc007c 8ec0 fb bb007c b80103 b90100 ba8000 cd13 "
-        "b8024f bb1801 cd10 b800a0 8ec0 31ff b9ff3f b8ffff fc f3ab fb f4 ebfd"
+        "b8024f bb1801 cd10 b800a0 8ec0 31ff b9ff3f b8ffff fc f3ab fb b80086 31c9 ba1027 cd15 26 fe06 8000 ebef"
     )
     return code.ljust(510, b"\0") + b"\x55\xaa"
 

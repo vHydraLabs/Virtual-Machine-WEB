@@ -18,6 +18,13 @@ const {chromium} = require("playwright");
     await page.locator("#language").selectOption("en");
     await page.locator('a[href="./"]').click();
     await page.waitForSelector("#start:enabled");
+    if(await page.locator("html").evaluate(el=>getComputedStyle(el).colorScheme)!=="light") throw Error("Expected light theme");
+    await page.click("#full");
+    await page.waitForSelector("#exitFull:visible");
+    await page.click("#hudFull");
+    if(await page.locator("#exitFull").isVisible() || await page.locator("#fps").isVisible()) throw Error("Overlay remains visible");
+    await page.keyboard.press("Alt+Shift+h");
+    await page.waitForSelector("#exitFull:visible"); await page.click("#exitFull");
     await page.locator("#ram").fill("2048");
     await page.click("#start");
     await page.waitForFunction(()=>document.querySelector("#error").textContent.includes("2047 MiB"));
@@ -73,6 +80,15 @@ const {chromium} = require("playwright");
           const pixel=ctx.getImageData(0,0,1,1).data;
           return Math.min(pixel[0],pixel[1],pixel[2])>230;
         });
+        if (medium==="ISO local") {
+          const readings=[];
+          for(let i=0;i<4;i++) {
+            await page.waitForTimeout(1000);
+            readings.push(await page.locator("#fps").textContent());
+          }
+          console.log("1024x768 animated guest, observed display samples:", readings);
+          if (!readings.some(v=>parseInt(v,10)>1)) throw Error("No successive animated guest frames");
+        }
         console.log("Arranque gráfico 1024 × 768 desde "+medium);
         await page.click("#force");
         await page.waitForFunction(() => document.body.dataset.running === "false");

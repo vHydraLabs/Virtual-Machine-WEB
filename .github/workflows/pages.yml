@@ -21,7 +21,7 @@ jobs:
       - name: Verificar el arranque y el teclado en Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
-          if ! command -v xorriso >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y xorriso; fi
+          sudo apt-get update -qq && sudo apt-get install -y xorriso ipxe isolinux syslinux-common
           mkdir -p "$RUNNER_TEMP/cd"
           python3 scripts/test-media.py "$RUNNER_TEMP/cd/boot.bin"
           export HYDRA_TEST_ISO="$RUNNER_TEMP/probe.iso"
@@ -32,7 +32,9 @@ jobs:
           python3 -m http.server 8181 --bind 127.0.0.1 --directory "$RUNNER_TEMP/web" &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
-          NODE_PATH="$RUNNER_TEMP/qa/node_modules" node scripts/smoke.cjs
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          node scripts/smoke.cjs
+          bash scripts/network-test.sh
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

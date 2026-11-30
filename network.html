@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-es="Hydra Labs · Ethernet">Hydra Labs · Ethernet</title>
+<link rel="stylesheet" href="./style.css"><script type="module" src="./credits.mjs"></script>
+<main class="guide"><header class="mast"><a href="./" data-es="← Consola">← Console</a><select id="language" aria-label="Language / Idioma"><option value="en">English</option><option value="es">Español</option></select></header>
+<h1 data-es="Conectar Ethernet">Connect Ethernet</h1>
+<h2 data-es="QEMU en tu Mac">QEMU on your Mac</h2><p data-es="El lanzador local comparte la conexión de tu Mac por NAT. Dejá Internet (NAT) y la tarjeta automática seleccionados. En el sistema invitado elegí IP y DNS automáticos (DHCP).">The local launcher shares your Mac’s Internet connection using NAT. Leave Internet (NAT) and the automatic adapter selected. In the guest, choose automatic IP and DNS (DHCP).</p><p><a href="./mac.html" data-es="Descargar el lanzador para Mac">Download the Mac launcher</a></p>
+<h2 data-es="QEMU en GitHub Pages">QEMU on GitHub Pages</h2>
+<ol><li><span data-es="Instalá la herramienta c2w-net para tu sistema y ejecutala en tu equipo antes de iniciar la VM.">Install the c2w-net tool for your operating system and start it on your computer before starting the VM.</span> <a href="https://github.com/ktock/container2wasm/releases" data-es="Descargas de container2wasm">container2wasm downloads</a><pre><code>c2w-net --listen-ws 127.0.0.1:9999</code></pre></li>
+<li data-es="Abrí Opciones técnicas → Red → Pasarela Ethernet. Dejá ws://127.0.0.1:9999/ o ingresá la dirección wss:// de tu propia pasarela compatible. Si el navegador pide acceso a la red local, permitilo para conectar con tu pasarela.">Open Technical settings → Network → Ethernet gateway. Keep ws://127.0.0.1:9999/ or enter the wss:// address of your own compatible gateway. If your browser asks for local network access, allow it to connect to your gateway.</li>
+<li data-es="Iniciá tu ISO, activá DHCP en el invitado y dejá c2w-net abierto. Si el sistema no reconoce la tarjeta, apagá la VM y probá Intel E1000 o RTL8139. VirtIO requiere un controlador compatible.">Start your ISO, enable DHCP in the guest and leave c2w-net running. If the guest does not recognize the adapter, shut it down and try Intel E1000 or RTL8139. VirtIO needs a compatible driver.</li></ol>
+<footer><span data-es="Hecho por Hydra Labs">Made by Hydra Labs</span></footer></main></html>

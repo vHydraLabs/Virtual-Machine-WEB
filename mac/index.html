@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#080a0b">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f8fb">
   <meta name="session" content="__SESSION__">
   <title data-es="Hydra Labs · Consola virtual">Hydra Labs · Virtual console</title>
   <link rel="stylesheet" href="/style.css">
@@ -38,6 +38,10 @@
       </div>
       <p class="note" id="nativeMemory"></p>
       <p id="diskHelp" class="note" data-es="El disco se conserva al apagar la máquina.">Your disk stays on this Mac when you shut down.</p>
+      <details class="advanced"><summary data-es="Opciones técnicas">Technical settings</summary>
+<label class="setting"><span data-es="Red">Network</span><select id="network"><option value="nat" data-es="Internet (NAT)">Internet (NAT)</option><option value="off" data-es="Desconectado">Disconnected</option></select></label>
+<label class="setting"><span data-es="Tarjeta Ethernet">Ethernet adapter</span><select id="adapter"><option value="auto" data-es="Automática">Automatic</option><option value="e1000">Intel E1000</option><option value="rtl8139">Realtek RTL8139</option><option value="virtio-net-pci">VirtIO</option></select></label>
+<label class="setting"><span data-es="Frecuencia de captura">Capture target</span><select id="target"><option value="30">30 Hz</option><option selected value="60">60 Hz</option><option value="120">120 Hz</option></select></label></details>
       <h3 data-es="Medio de arranque">Boot media</h3>
       <div class="group">
         <button id="choose" class="setting pick"><i class="icon indigo"><svg><use href="#disc"/></svg></i><span><span data-es="Elegir ISO">Choose ISO</span><small id="isoName">Virtual disk</small></span><span class="chevron" aria-hidden="true">›</span></button>
@@ -47,7 +51,7 @@
       <p class="note" data-es="Elegí una ISO de PC x86. Para Windows 11 usá la ISO x64 y el perfil UEFI con TPM.">Choose an x86 PC ISO. For Windows 11, use the x64 ISO and the UEFI + TPM profile.</p>
     </section>
     <section id="consolePane" class="console" aria-labelledby="consoleTitle">
-      <header class="pane-header console-header"><svg aria-hidden="true"><use href="#monitor"/></svg><h2 id="consoleTitle" data-es="Pantalla de la máquina">Guest display</h2><span class="corner-line" aria-hidden="true"></span><button id="full" class="expand-view"><svg aria-hidden="true"><use href="#expand"/></svg><span data-es="Pantalla completa">Full screen</span></button></header>
+      <header class="pane-header console-header"><svg aria-hidden="true"><use href="#monitor"/></svg><h2 id="consoleTitle" data-es="Pantalla de la máquina">Guest display</h2><span class="corner-line" aria-hidden="true"></span><button id="hudToggle" class="expand-view" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span data-es="Ocultar controles">Hide overlay</span></button><button id="full" class="expand-view"><svg aria-hidden="true"><use href="#expand"/></svg><span data-es="Pantalla completa">Full screen</span></button></header>
       <div class="viewer">
       <div id="viewport" tabindex="0" aria-label="Interactive virtual machine display" data-attr="aria-label" data-es="Pantalla interactiva de la máquina virtual">
         <div id="empty">
@@ -59,6 +63,7 @@
         </div>
         <canvas id="screen" width="640" height="480" hidden aria-label="Guest operating system display" data-attr="aria-label" data-es="Pantalla del sistema invitado"></canvas>
         <canvas id="gpu" hidden aria-hidden="true"></canvas>
+        <button hidden id="hudFull" type="button" class="expand-view" title="Toggle overlay · Alt + Shift + H" aria-label="Toggle overlay" data-attr="aria-label" data-es="Ocultar o mostrar controles"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button id="exitFull" hidden><span data-es="Salir de pantalla completa">Exit full screen</span></button>
       </div>
       <div class="video-bar"><span id="engineInfo"><span data-es="Consola local">Local console</span></span><output id="fps" title="Display updates per second" data-attr="title" data-es="Cuadros nuevos dibujados por segundo"></output></div>

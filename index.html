@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#080a0b">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f8fb">
   <meta name="description" data-attr="content" data-es="Emulá una PC x86 en tu navegador con QEMU. Probá el disquete de Hydra Labs o arrancá tu propia ISO con memoria, núcleos y disco configurables." content="Run an x86 PC in your browser with QEMU. Try the Hydra Labs boot disk or boot your own ISO with configurable memory, CPU cores and storage.">
   <title data-es="Hydra Labs · Consola virtual">Hydra Labs · Virtual console</title>
   <link rel="stylesheet" href="./style.css">
@@ -39,6 +39,12 @@
       <label class="setting" id="bootChoice" hidden><span data-es="Arranque Linux">Linux boot</span><select id="bootMode"><option value="auto" data-es="Automático">Automatic</option><option value="bios" data-es="Menú BIOS de la ISO">ISO boot menu (BIOS)</option></select></label>
       <p class="note" id="win11Note" hidden><span data-es="Windows 11 requiere 4 GB de RAM, UEFI con capacidad de arranque seguro y TPM 2.0. Esta VM ofrece BIOS y hasta 2047 MiB. El instalador oficial puede detenerse.">Windows 11 requires 4 GB of RAM, Secure Boot-capable UEFI and TPM 2.0. This VM uses legacy BIOS and supports up to 2047 MiB. The official installer may stop.</span> <a href="https://www.microsoft.com/windows/windows-11-specifications" data-es="Requisitos de Microsoft">Microsoft requirements</a></p>
       <p class="note" id="diskNote">The boot test uses a diagnostic floppy disk.</p>
+      <details class="advanced"><summary data-es="Opciones técnicas">Technical settings</summary>
+<label class="setting"><span data-es="Red">Network</span><select id="network"><option value="off" data-es="Desconectado">Disconnected</option><option value="relay" data-es="Pasarela Ethernet">Ethernet gateway</option></select></label>
+<label class="setting"><span data-es="Tarjeta Ethernet">Ethernet adapter</span><select id="adapter"><option value="auto" data-es="Automática">Automatic</option><option value="e1000">Intel E1000</option><option value="rtl8139">Realtek RTL8139</option><option value="virtio-net-pci">VirtIO</option></select></label>
+<div id="relaySettings" hidden><label class="gateway"><span data-es="URL de la pasarela">Gateway URL</span><input id="relay" type="url" value="ws://127.0.0.1:9999/" spellcheck="false" autocapitalize="off"></label><p class="note"><a href="./network.html" target="_blank" rel="noopener" data-es="Configurar la pasarela">Set up the gateway</a></p></div>
+<label class="setting"><span data-es="Caché de traducción">Translation cache</span><select id="cache"><option value="16">16 MiB</option><option selected value="32">32 MiB</option><option value="64">64 MiB</option></select></label>
+<label class="setting"><span data-es="Frecuencia de captura">Capture target</span><select id="target"><option value="30">30 Hz</option><option selected value="60">60 Hz</option><option value="120">120 Hz</option></select></label></details>
       <h3 data-es="Medio de arranque">Boot media</h3>
       <button id="choose" class="setting pick"><i class="icon"><svg><use href="#disc"/></svg></i><span><span data-es="Elegir ISO local">Choose local ISO</span><small id="isoName">No ISO selected</small></span></button>
       <input id="iso" type="file" accept=".iso,application/x-iso9660-image" hidden>
@@ -46,7 +52,7 @@
       <p class="note" data-es="La ISO se lee en tu equipo. Elegí un sistema x86 compatible con BIOS y la memoria disponible.">The ISO stays on your device. Choose an x86 system that supports BIOS boot and fits the available memory.</p>
     </section>
     <section id="consolePane" class="console" aria-labelledby="consoleTitle">
-      <header class="pane-header console-header"><svg aria-hidden="true"><use href="#monitor"/></svg><h2 id="consoleTitle" data-es="Pantalla de la máquina">Guest display</h2><span class="corner-line" aria-hidden="true"></span><button id="full" class="expand-view"><svg aria-hidden="true"><use href="#expand"/></svg><span data-es="Pantalla completa">Full screen</span></button></header>
+      <header class="pane-header console-header"><svg aria-hidden="true"><use href="#monitor"/></svg><h2 id="consoleTitle" data-es="Pantalla de la máquina">Guest display</h2><span class="corner-line" aria-hidden="true"></span><button id="hudToggle" class="expand-view" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span data-es="Ocultar controles">Hide overlay</span></button><button id="full" class="expand-view"><svg aria-hidden="true"><use href="#expand"/></svg><span data-es="Pantalla completa">Full screen</span></button></header>
       <div class="viewer">
       <div id="viewport" tabindex="0" aria-label="Interactive virtual machine display" data-attr="aria-label" data-es="Pantalla interactiva de la máquina virtual">
         <div id="empty">
@@ -57,9 +63,10 @@
           </div>
         </div>
         <canvas id="screen" width="640" height="480" hidden aria-label="Guest operating system display" data-attr="aria-label" data-es="Pantalla del sistema invitado"></canvas>
+        <button hidden id="hudFull" type="button" class="expand-view" title="Toggle overlay · Alt + Shift + H" aria-label="Toggle overlay" data-attr="aria-label" data-es="Ocultar o mostrar controles"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button id="exitFull" hidden><span data-es="Salir de pantalla completa">Exit full screen</span></button>
       </div>
-      <div class="video-bar"><span id="engineInfo">Running locally</span><output id="fps" title="Display updates per second" data-attr="title" data-es="Cuadros nuevos dibujados por segundo"></output></div>
+      <div class="video-bar"><span id="engineInfo">Running locally</span><output id="linkState" aria-live="polite"></output><output id="fps" title="Display updates per second" data-attr="title" data-es="Cuadros nuevos dibujados por segundo"></output></div>
       </div>
       
       <div class="group tools">

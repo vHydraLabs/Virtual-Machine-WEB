@@ -44,6 +44,14 @@ For **Raye Linux amd64**, leave RAM empty and use **Automatic**. The VM loads th
 
 After installing an OS, shut it down from inside the guest. To boot it again, select the same profile, remove the ISO with **Remove ISO**, and power on. The disk stays in that browser. Clearing site data erases it.
 
+## Ethernet and display · Ethernet y pantalla
+
+The Mac launcher includes user-mode NAT with DHCP and DNS. In the browser, select **Technical settings → Network → Ethernet gateway** and connect your own c2w-net gateway. [Setup instructions](https://vhydralabs.github.io/Virtual-Machine-WEB/network.html)
+
+El lanzador de Mac comparte Internet por NAT. En GitHub Pages, elegí **Opciones técnicas → Red → Pasarela Ethernet** y conectá tu pasarela c2w-net. El selector permite elegir Intel E1000, Realtek RTL8139 o VirtIO según los controladores del invitado.
+
+Both consoles offer a 30, 60 or 120 Hz capture target. Actual new frames depend on the guest, emulation speed and display. Use **Hide overlay** or the eye button in full screen to hide or restore the FPS and exit controls. **Alt + Shift + H** also toggles them in full screen.
+
 ## Desarrollo local · Local development
 
 Desde la raíz del repositorio / From the repository root:

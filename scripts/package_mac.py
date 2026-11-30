@@ -9,7 +9,7 @@ files=["Start Hydra.command","maquina.py","firmware.py","display.py","scanout.py
 out=Path(sys.argv[1]) if len(sys.argv)>1 else root/"dist/Hydra-Labs-Mac.zip"
 out.parent.mkdir(parents=True,exist_ok=True)
 with ZipFile(out,"w") as archive:
-    for name in [*files,"locale.mjs","style.css"]:
+    for name in [*files,"display-controls.mjs","locale.mjs","style.css"]:
         source=(root/"mac" if name in files else root)/("start.command" if name=="Start Hydra.command" else name)
         info=ZipInfo("Hydra Labs Mac/"+name)
         info.create_system=3

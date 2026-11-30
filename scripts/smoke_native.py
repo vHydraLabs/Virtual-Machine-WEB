@@ -31,12 +31,23 @@ with tempfile.TemporaryDirectory() as tmp:
         for profile in ("win7","win11"):
             state=api("start",dict(profile=profile,cores=2,ram=ram,disk=64))
             assert state["running"] and state["config"]["ram"]==ram
+            assert state["config"]["network"]=="nat"
+            with maquina.vm.lock:
+                buses=maquina.vm.qmp("query-pci")
+                nics=[d for bus in buses for d in bus["devices"] if d["class_info"]["class"]==0x0200]
+                backend=maquina.vm.qmp("human-monitor-command",{"command-line":"info usernet"})
+            assert nics and ("VLAN" in backend.upper() or "NET" in backend.upper()), (nics,backend)
             if profile=="win11":
                 with maquina.vm.lock:
                     tpms=maquina.vm.qmp("query-tpm")
                 assert any(t["model"]=="tpm-tis" for t in tpms),tpms
             print(f"{profile}: native QEMU reports {ram} MiB, accelerator {state['acceleration']}",flush=True)
             assert not api("power",{"force":True})["running"]
+        api("start",dict(profile="win7",cores=1,ram=512,disk=64,network="off",target=120))
+        with maquina.vm.lock:
+            buses=maquina.vm.qmp("query-pci")
+        assert not any(d["class_info"]["class"]==0x0200 for bus in buses for d in bus["devices"])
+        api("power",{"force":True})
     finally:
         server.shutdown();server.server_close()
         maquina.vm.stop();maquina.vm.temp.cleanup()

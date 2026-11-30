@@ -32,7 +32,7 @@ ISO_LIBRARY = Path(os.environ.get("HYDRA_ISOS", ROOT / "isos")) if SERVER_MODE o
 UTM = Path("/Applications/UTM.app/Contents")
 PROFILES = {"windows-xp", "windows", "win7", "win8", "win10", "win11", "linux"}
 TOKEN = secrets.token_hex(32)
-PAGES = {"/": "index.html", "/app.js": "app.js", "/gpu.js": "gpu.js", "/video-codec.js": "video-codec.js", "/video-worker.js": "video-worker.js", "/style.css": "style.css", "/locale.mjs":"locale.mjs"}
+PAGES = {"/display-controls.mjs":"display-controls.mjs","/": "index.html", "/app.js": "app.js", "/gpu.js": "gpu.js", "/video-codec.js": "video-codec.js", "/video-worker.js": "video-worker.js", "/style.css": "style.css", "/locale.mjs":"locale.mjs"}
 
 
 def iso_library():
@@ -237,6 +237,15 @@ class Machine:
             if type(cfg.get(key)) is not int or not low <= cfg[key] <= high:
                 raise ValueError("Value out of range for " + key)
         win11 = profile == "win11"
+        network = cfg.get("network", "nat")
+        adapter = cfg.get("adapter", "auto")
+        target = cfg.get("target", 60)
+        if network not in ("nat", "off") or adapter not in ("auto", "e1000", "rtl8139", "virtio-net-pci"):
+            raise ValueError("Unknown Ethernet configuration.")
+        if type(target) is not int or target not in (30, 60, 120):
+            raise ValueError("Unknown display refresh target.")
+        model = adapter if adapter != "auto" else ("e1000e" if win11 else "rtl8139" if profile == "windows-xp" else "e1000")
+        nic = f"user,model={model}" if network == "nat" else "none"
         if win11 and (cfg["ram"]<4096 or cfg["cores"]<2 or cfg["disk"]<64):
             raise ValueError("Windows 11 needs at least 4096 MiB, 2 CPU cores and a 64 GiB disk.")
         base, env, self.acceleration, self.incremental = engine()
@@ -249,14 +258,14 @@ class Machine:
             if not isinstance(resolution, str) or resolution not in sizes:
                 raise ValueError("Unknown Raye resolution.")
             width, height = sizes[resolution]
-            video = ["-device", f"VGA,edid=on,xres={width},yres={height},refresh_rate=60000"]
+            video = ["-device", f"VGA,edid=on,xres={width},yres={height},refresh_rate={target*1000}"]
         disk = self.directory / (profile + ".img")
         if not disk.exists():
             with disk.open("xb") as f:
                 f.truncate(cfg["disk"] * 1024**3)
         cmd += ["-machine", "q35,smm=on" if win11 else "pc", "-smp", f"sockets=1,cores={cfg['cores']},threads=1",
                 "-m", str(cfg["ram"]), "-nodefaults", *video, "-display", "none",
-                "-nic", "user,model=e1000e" if win11 else "none", "-usb", "-device", "usb-tablet", "-rtc", "base=localtime",
+                "-nic", nic, "-usb", "-device", "usb-tablet", "-rtc", "base=localtime",
                 "-drive", "file=" + str(disk).replace(",", ",,") + ",format=raw,if=ide,index=0",
                 "-monitor", "none", "-serial", "none"]
         if win11:
@@ -273,7 +282,7 @@ class Machine:
                 cmd += ["-drive", "file=" + str(self.medium).replace(",", ",,") + ",media=cdrom,readonly=on,if=ide,index=2",
                     "-boot", "order=c,once=d,menu=on"]
         self.profile = profile
-        self.config = dict(cfg, disk=disk.stat().st_size // 1024**3)
+        self.config = dict(cfg, network=network, adapter=adapter, target=target, disk=disk.stat().st_size // 1024**3)
         self.stop()
         self.control, child = socket.socketpair()
         reg_peer = None
@@ -404,7 +413,7 @@ class Handler(BaseHTTPRequestHandler):
             raise PermissionError()
         if method == "GET" and path in PAGES:
             asset = ROOT / PAGES[path]
-            if not asset.exists() and path in {"/style.css","/locale.mjs"}:
+            if not asset.exists() and path in {"/style.css","/locale.mjs","/display-controls.mjs"}:
                 asset = ROOT.parent / PAGES[path]
             data = asset.read_bytes()
             if path == "/":

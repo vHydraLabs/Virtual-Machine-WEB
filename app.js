@@ -1,3 +1,4 @@
+import {setupDisplayControls} from "./display-controls.mjs";
 import {notice,setupLanguage,text} from "./locale.mjs";
 import {profiles,detectProfile} from "./profiles.mjs";
 import {guestRam} from "./memory.mjs";
@@ -6,6 +7,7 @@ const el = id => document.getElementById(id);
 let currentStatus=["Powered off","Apagada"], currentError=[];
 function status(en,es) {currentStatus=[en,es]; el("status").textContent=text(en,es);}
 function refreshLanguage() {
+  renderLink();
   status(...currentStatus);
   el("error").textContent=text(...currentError)||"";
   if(el("screen").hidden) el("engineInfo").textContent=text("Running locally","Ejecución local");
@@ -13,12 +15,19 @@ function refreshLanguage() {
   update();
 }
 let ready = false, worker, running = false, video, frames = 0;
+let linkState="";
+function renderLink() {
+  const labels={up:["Ethernet connected","Ethernet conectada"],down:["Gateway disconnected","Pasarela desconectada"],pending:["Connecting to gateway…","Conectando a la pasarela…"]};
+  el("linkState").textContent=labels[linkState]?text(...labels[linkState]):"";
+}
 let displayState="waiting", lastHeartbeat=0;
-const settings = ["profile", "ram", "cores", "disk", "choose", "clear", "bootMode"];
+const settings = ["profile", "ram", "cores", "disk", "choose", "clear", "bootMode", "target", "network", "adapter", "relay", "cache"];
 const keysDown = new Set(), buttonsDown = new Set();
 function update() {
   const test = el("profile").value === "test";
   for (const id of settings) el(id).disabled = !!worker || (id === "disk" && test);
+  el("relaySettings").hidden=el("network").value!=="relay";
+  el("adapter").disabled=!!worker || el("network").value==="off";
   const profile=el("profile").value;
   el("ramNote").textContent=text(`Enter 128–2047 MiB. Auto uses ${profiles[profile].ram} MiB`+(profile==="linux"?" or 2047 MiB for direct Raye boot.":"."),"RAM de 128 a 2047 MiB. Auto usa "+profiles[profile].ram+" MiB"+(profile==="linux"?" o 2047 MiB para el arranque directo de Raye.":"."));
   el("win11Note").hidden=profile!=="win11";
@@ -32,6 +41,7 @@ function update() {
   document.body.dataset.running = String(running);
 }
 function stop(message,es) {
+  linkState="";renderLink();
   currentError=[message,es];
   worker?.terminate(); worker = undefined; running = false;
   video?.reset(); frames = 0;
@@ -62,6 +72,7 @@ async function prepare() {
 el("start").onclick = async () => {
   if (!ready || worker) return;
   try {
+    linkState=el("network").value==="relay"?"pending":"";renderLink();
     displayState="waiting";lastHeartbeat=performance.now();
     currentError=[]; el("error").textContent="";
     const ram = el("ram");
@@ -77,6 +88,7 @@ el("start").onclick = async () => {
       if (vm !== worker) return;
       switch (data.type) {
         case "error": stop(data.message,data.es); return;
+        case "network":linkState=data.state;renderLink();return;
         case "controlError":
           currentError=[data.message,data.es];el("error").textContent=text(...currentError);return;
         case "off": stop(); return;
@@ -105,7 +117,8 @@ el("start").onclick = async () => {
     };
     status("Preparing…","Preparando…"); update();
     vm.postMessage({type:"start", profile:el("profile").value, ram:requestedRam, bootMode:el("bootMode").value,
-      cores:+el("cores").value, gib:+el("disk").value, iso:el("iso").files[0]});
+      network:el("network").value, relay:el("relay").value.trim(), adapter:el("adapter").value,
+      cache:Number(el("cache").value), target:Number(el("target").value), cores:+el("cores").value, gib:+el("disk").value, iso:el("iso").files[0]});
   } catch (error) {stop(error.message,error.es);}
 };
 let lastSample = performance.now();
@@ -134,6 +147,7 @@ function applyProfile() {
   el("cores").value=String(defaults.cores);
   el("disk").value=String(defaults.disk);
 }
+el("network").onchange=update;
 el("profile").onchange = () => {
   applyProfile();
   if (el("profile").value === "test") el("clear").click();
@@ -153,16 +167,7 @@ for (const [id,tab] of [["tabConsole","console"],["tabSettings","settings"]]) el
   document.body.dataset.tab = tab;
   for (const btn of ["tabConsole","tabSettings"]) el(btn).setAttribute("aria-current",btn === id ? "page" : "false");
 };
-el("full").onclick = async () => {
-  try {await el("viewport").requestFullscreen();}
-  catch {el("viewport").classList.add("expanded");}
-  el("exitFull").hidden = false; el("viewport").focus();
-};
-el("exitFull").onclick = () => {
-  if (document.fullscreenElement) document.exitFullscreen();
-  el("viewport").classList.remove("expanded"); el("exitFull").hidden = true;
-};
-document.addEventListener("fullscreenchange", () => {el("exitFull").hidden = !document.fullscreenElement;});
+setupDisplayControls();
 function send(events) {
   if (running && events.length) worker.postMessage({type:"input",events});
 }

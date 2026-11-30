@@ -14,7 +14,6 @@ from display import RECT
 
 SCANOUT = 65535
 BAND = struct.Struct(">HH")
-FRAME_TIME = 1 / 60
 try:
     library = "damage.dylib" if sys.platform == "darwin" else "damage.so"
     damage = ctypes.CDLL(str(Path(__file__).parent / "native" / library))
@@ -129,6 +128,7 @@ class Scanout:
         # A slow socket can skip frames without blocking the VM or another viewer.
         slots = []
         idle = 0
+        frame_time = 1 / vm.config.get("target", 60)
         deadline = time.monotonic()
         try:
             while True:
@@ -155,10 +155,10 @@ class Scanout:
                     idle = 0
                 else:
                     idle += 1
-                interval = 1 / 20 if idle >= 20 else FRAME_TIME / 4 if idle == 1 else FRAME_TIME
+                interval = 1 / 20 if idle >= 20 else frame_time / 4 if idle == 1 else frame_time
                 deadline += interval
                 now = time.monotonic()
-                if now - deadline > FRAME_TIME:
+                if now - deadline > frame_time:
                     deadline = now
                 with self.condition:
                     self.condition.wait_for(lambda: self.closed or not self.subscribers,

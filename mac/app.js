@@ -1,3 +1,4 @@
+import {setupDisplayControls} from "./display-controls.mjs";
 import {setupLanguage,text} from "./locale.mjs";
 const el = id => document.getElementById(id);
 const token = document.querySelector('meta[name=session]').content;
@@ -33,9 +34,10 @@ function render() {
   if (exists) el("disk").value = state.disks[diskProfile];
   el("diskHelp").textContent = exists ? text("Existing disk. Your files stay on this Mac.","Disco existente. Se conserva entre sesiones.") : text("The disk stays on this Mac after shutdown.","Se conserva al apagar la máquina.");
   if (p === "raye" && exists) el("diskHelp").textContent = text("Uses the existing Linux virtual disk.","Usa el disco virtual Linux existente.");
-  for (const id of ["profile","ram","cores","choose","clear","start","disk"])
+  for (const id of ["profile","ram","cores","choose","clear","start","disk","target","network","adapter"])
     el(id).disabled = busy || state.running || (id==="disk" && exists);
   for (const id of ["power","force","cad"]) el(id).disabled = busy || !state.running;
+  el("adapter").disabled = busy || state.running || el("network").value==="off";
   const hasLibrary = Array.isArray(state.library);
   el("libraryPicker").hidden = !hasLibrary;
   el("choose").hidden = hasLibrary;
@@ -76,6 +78,7 @@ function sync(next) {
   if (state.running && state.config) {
     el("profile").value = state.config.preset === "raye" ? "raye" : state.config.profile;
     el("resolution").value = state.config.resolution || "1280x800";
+    for(const id of ["network","adapter","target"]) if(state.config[id]!=null) el(id).value=state.config[id];
     for (const id of ["cores","ram","disk"]) el(id).value=state.config[id];
   } else if (selectedRaye && el("profile").value !== "raye") {
     const previous = profiles[el("profile").value];
@@ -95,6 +98,7 @@ async function act(fn) {
   try { await fn(); } catch (err) { el("error").textContent=err.message; }
   finally { busy=false; render(); }
 }
+el("network").onchange=render;
 el("profile").onchange=defaults;
 el("choose").onclick=()=>act(async()=>sync(await api("iso",{})));
 el("libraryIso").onchange=()=>act(async()=>{
@@ -110,6 +114,7 @@ el("start").onclick=()=>act(async()=>{
     if(!el(id).reportValidity()) return;
     cfg[id]=el(id).valueAsNumber;
   }
+  cfg.network=el("network").value; cfg.adapter=el("adapter").value; cfg.target=Number(el("target").value);
   sync(await api("start",cfg));
   selectTab("console");
   el("viewport").focus();
@@ -119,36 +124,7 @@ el("power").onclick=()=>act(async()=>sync(await api("power",{})));
 el("force").onclick=()=>act(async()=>{
   if(confirm(text("Force power off? You may lose unsaved changes.","¿Cortar la energía de la VM? Podés perder cambios sin guardar."))) sync(await api("power",{force:true}));
 });
-function setExpanded(expanded) {
-  el("viewport").classList.toggle("expanded", expanded);
-  document.body.classList.toggle("expanded-view", expanded);
-  el("exitFull").hidden = !expanded;
-  const bar = el("engineInfo").parentElement;
-  (expanded ? el("viewport") : bar).append(el("fps"));
-}
-el("full").onclick = async () => {
-  try {
-    await el("viewport").requestFullscreen();
-  } catch {
-    setExpanded(true);
-  }
-  el("viewport").focus();
-};
-el("exitFull").onclick = () => {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else setExpanded(false);
-  el("full").focus();
-};
-document.addEventListener("fullscreenchange", () => setExpanded(Boolean(document.fullscreenElement)));
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && !document.fullscreenElement && !el("exitFull").hidden) {
-    e.preventDefault();
-    e.stopPropagation();
-    setExpanded(false);
-    el("full").focus();
-  }
-}, true);
-
+setupDisplayControls();
 function selectTab(tab) {
   document.body.dataset.tab = tab;
   for (const [id, name] of [["tabConsole", "console"], ["tabSettings", "settings"]]) {

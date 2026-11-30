@@ -19,6 +19,10 @@ const {chromium} = require("playwright");
     await page.locator('a[href="./"]').click();
     await page.waitForSelector("#start:enabled");
     if(await page.locator("html").evaluate(el=>getComputedStyle(el).colorScheme)!=="light") throw Error("Expected light theme");
+    for(const [selector,color] of [["body","rgb(0, 0, 0)"],[".settings","rgb(255, 255, 255)"],[".tools","rgb(255, 255, 255)"]]) {
+      if(await page.locator(selector).evaluate(el=>getComputedStyle(el).backgroundColor)!==color)
+        throw Error("Unexpected console color for "+selector);
+    }
     await page.click("#full");
     await page.waitForSelector("#exitFull:visible");
     await page.click("#hudFull");

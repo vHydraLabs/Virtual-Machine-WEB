@@ -171,7 +171,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
     if(iso) args.push("-drive","file=/cd.iso,format=raw,media=cdrom,if=ide,index=2,readonly=on","-boot",direct?"order=c":"order=c,once=d");
     else args.push("-boot","order=c");
     if(direct) {
-      args.push("-kernel","/vmlinuz","-initrd","/initrd","-append","boot=casper noprompt nopersistent raye.try nomodeset vga=0x318 console=ttyS0,115200 console=tty0 ---");
+      args.push("-kernel","/vmlinuz","-initrd","/initrd","-append","boot=casper noprompt nopersistent raye.try vga=normal console=ttyS0,115200 console=tty0 ---");
     }
   }
   let stderr="";

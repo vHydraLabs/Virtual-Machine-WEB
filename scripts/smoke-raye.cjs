@@ -26,9 +26,16 @@ const {chromium}=require("playwright");
         };
         const {VgaDisplay}=await import("./vga.mjs");
         const frame=VgaDisplay.prototype.getFrame;
-        let nextScreen=0;
+        let nextScreen=0, textBootSeen=false;
         VgaDisplay.prototype.getFrame=async function(){
           const result=await frame.call(this);
+          if(!textBootSeen && result && this.textSignature && this.vram){
+            const heap=this.module.HEAPU8;
+            const line=Array.from({length:2000},(_,i)=>String.fromCharCode(heap[this.vram+i*4])).join("");
+            if(/Linux version |\[\s*\d+\.\d+\]/.test(line)) {
+              textBootSeen=true; console.warn("Raye kernel output reached the VGA text framebuffer");
+            }
+          }
           if(this.vram && Date.now()>nextScreen){
             nextScreen=Date.now()+30000;
             const heap=this.module.HEAPU8;

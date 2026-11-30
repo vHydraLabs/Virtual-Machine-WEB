@@ -28,6 +28,7 @@ async function api(path, payload, image=false) {
 function render() {
   const p = el("profile").value;
   el("nativeMemory").textContent=text(`This Mac has ${limits.ram} MiB of RAM. Leave memory for macOS and your other apps.`,`Esta Mac tiene ${limits.ram} MiB de RAM. Dejá memoria para macOS y tus otras apps.`);
+  el("useDisk").disabled = busy || state.running;
   el("resolutionRow").hidden = p !== "raye";
   el("resolution").disabled = busy || state.running;
   const diskProfile = p === "raye" ? "linux" : p;
@@ -88,7 +89,11 @@ function sync(next) {
     defaults();
     if (ram !== Math.min(limits.ram,previous[0]) && Number.isFinite(ram)) el("ram").value = ram;
     if (cores !== Math.min(limits.cores,previous[1]) && Number.isFinite(cores)) el("cores").value = cores;
-  } else if (!currentProfile) defaults();
+  } else if (!currentProfile) {
+    if (next.preferredProfile && Object.hasOwn(profiles,next.preferredProfile))
+      el("profile").value = next.preferredProfile;
+    defaults();
+  }
   currentProfile=el("profile").value;
   render();
   updateDisplay();
@@ -124,6 +129,16 @@ el("start").onclick=()=>act(async()=>{
 el("power").onclick=()=>act(async()=>sync(await api("power",{})));
 el("force").onclick=()=>act(async()=>{
   if(confirm(text("Force power off? You may lose unsaved changes.","¿Cortar la energía de la VM? Podés perder cambios sin guardar."))) sync(await api("power",{force:true}));
+});
+el("useDisk").onclick=()=>act(async()=>{
+  const profile=el("diskList").value;
+  if(state.running || !Object.hasOwn(state.disks,profile))return;
+  if(state.iso)sync(await api("iso",{clear:true}));
+  el("profile").value=profile;
+  defaults();
+  el("disksDialog").close();
+  selectTab("console");
+  el("start").focus();
 });
 setupDisplayControls();
 setupDisks(async data=>{

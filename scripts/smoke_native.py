@@ -3,6 +3,8 @@ import json
 import re
 import sys
 import tempfile
+import time
+from urllib.error import HTTPError
 import threading
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -28,6 +30,25 @@ with tempfile.TemporaryDirectory() as tmp:
         limits=api("state")["limits"]
         ram=min(8192,limits["ram"]-1024)
         assert ram>=4096
+        cfg=dict(profile="win7",cores=2,ram=ram,disk=64)
+        try: api("start",cfg)
+        except HTTPError as error: assert "No saved disk" in error.read().decode()
+        else: raise AssertionError("Created a blank hard disk without an installer")
+        disk_dir=maquina.vm.directory
+        assert not (disk_dir/"win7.img").exists()
+        # A real-mode boot sector sets a marker in guest RAM, then halts.
+        # Use only sparse temporary images so the test never touches a user's VM.
+        sector=bytes.fromhex("fa 31 c0 8e d8 c7 06 00 05 37 57 f4 eb fd").ljust(510,b"\0")+b"\x55\xaa"
+        for name in ("win7","win11"):
+            with (disk_dir/(name+".img")).open("xb") as image:
+                image.truncate(64*1024**3)
+                if name=="win7":
+                    try: api("start",cfg)
+                    except HTTPError as error:
+                        message=error.read().decode()
+                        assert "no stored data" in message or "empty boot sector" in message
+                    else: raise AssertionError("Booted an empty Windows disk")
+                image.write(sector)
         for profile in ("win7","win11"):
             state=api("start",dict(profile=profile,cores=2,ram=ram,disk=64))
             assert state["running"] and state["config"]["ram"]==ram
@@ -37,12 +58,24 @@ with tempfile.TemporaryDirectory() as tmp:
                 nics=[d for bus in buses for d in bus["devices"] if d["class_info"]["class"]==0x0200]
                 backend=maquina.vm.qmp("human-monitor-command",{"command-line":"info usernet"})
             assert nics and ("VLAN" in backend.upper() or "NET" in backend.upper()), (nics,backend)
+            if profile=="win7":
+                deadline=time.monotonic()+25
+                while time.monotonic()<deadline:
+                    with maquina.vm.lock:
+                        value=maquina.vm.qmp("human-monitor-command",{"command-line":"xp /1hx 0x500"})
+                    if value.strip().endswith("0x5737"):break
+                    time.sleep(.15)
+                else:raise AssertionError("BIOS did not execute the saved disk boot sector: "+value)
+                print("Win7 BIOS booted the existing disk with no ISO attached.",flush=True)
             if profile=="win11":
                 with maquina.vm.lock:
                     tpms=maquina.vm.qmp("query-tpm")
                 assert any(t["model"]=="tpm-tis" for t in tpms),tpms
             print(f"{profile}: native QEMU reports {ram} MiB, accelerator {state['acceleration']}",flush=True)
             assert not api("power",{"force":True})["running"]
+        restored=maquina.Machine(disk_dir)
+        try:assert restored.state()["preferredProfile"]=="win11"
+        finally:restored.temp.cleanup()
         api("start",dict(profile="win7",cores=1,ram=512,disk=64,network="off",target=120))
         with maquina.vm.lock:
             buses=maquina.vm.qmp("query-pci")
@@ -50,7 +83,6 @@ with tempfile.TemporaryDirectory() as tmp:
         disk=next(row for row in api("disks") if row["id"]=="win7")
         assert disk["busy"]
         change=dict(id="win7",expected=dict(gib=disk["gib"],name=disk["name"]))
-        from urllib.error import HTTPError
         try:api("disks",dict(change,action="delete"))
         except HTTPError as error:assert error.code==400
         else:raise AssertionError("Deleted a mounted disk")

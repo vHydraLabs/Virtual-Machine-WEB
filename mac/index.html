@@ -86,7 +86,7 @@
 <dialog id="disksDialog" aria-labelledby="diskTitle"><header class="disk-head"><h2 id="diskTitle" data-es="Discos virtuales">Virtual disks</h2><button id="closeDisks" class="expand-view" data-es="Cerrar">Close</button></header>
 <p id="diskEmpty" data-es="Todavía no hay discos virtuales en esta consola.">No virtual disks in this console yet.</p>
 <label id="diskChooser" class="disk-field"><span data-es="Disco">Disk</span><select id="diskList"></select></label>
-<div id="diskDetails" hidden><p id="diskInfo"></p>
+<div id="diskDetails" hidden><p id="diskInfo"></p><button class="expand-view" id="useDisk" data-es="Usar como disco de arranque">Use as boot disk</button>
 <div class="disk-edit"><label class="disk-field"><span data-es="Nombre del disco">Disk name</span><input id="diskName" maxlength="60" required></label><button class="expand-view" id="renameDisk" data-es="Renombrar">Rename</button></div>
 <div class="disk-edit"><label class="disk-field"><span data-es="Nueva capacidad (GiB)">New capacity (GiB)</span><input type="number" id="diskGrowTo" min="1" max="128" step="1" required><select id="diskSizes"></select></label><button class="expand-view" id="growDisk" data-es="Ampliar">Grow disk</button></div>
 <p class="note" data-es="Después de ampliar el disco, extendé la partición desde el sistema invitado para usar el espacio nuevo.">After growing a disk, extend its partition inside the guest to use the new space.</p>

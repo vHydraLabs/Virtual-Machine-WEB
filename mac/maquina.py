@@ -170,6 +170,11 @@ class Machine:
         self.scanout = None
         self.medium = None
         self.profile = None
+        self.last_profile_file = self.directory / ".last-profile"
+        try:
+            self.last_profile = self.last_profile_file.read_text().strip()
+        except OSError:
+            self.last_profile = None
         self.config = None
         self.temp = tempfile.TemporaryDirectory(prefix="hydra-vm-",dir="/tmp")
         self.screen = Path(self.temp.name) / "monitor.ppm"
@@ -224,8 +229,14 @@ class Machine:
                 video = self.scanout.mode(self) is not None
             except (OSError, ValueError, EOFError):
                 pass
-        return {"running": self.running(), "video": video, "acceleration": self.acceleration, "incremental": self.incremental, "profile": self.profile, "config": self.config, "iso": self.medium.name if self.medium else None,
-                "disks": {p: (self.directory / (p + ".img")).stat().st_size // 1024**3 for p in PROFILES if (self.directory / (p + ".img")).exists()}}
+        disks = {p: (self.directory / (p + ".img")).stat().st_size // 1024**3
+                 for p in PROFILES if (self.directory / (p + ".img")).is_file()}
+        preferred = self.last_profile
+        if preferred not in disks:
+            preferred = next(iter(disks)) if len(disks) == 1 else None
+        return {"running": self.running(), "video": video, "acceleration": self.acceleration,
+                "incremental": self.incremental, "profile": self.profile, "config": self.config,
+                "iso": self.medium.name if self.medium else None, "disks": disks, "preferredProfile": preferred}
 
     def start(self, cfg):
         if self.running():
@@ -249,6 +260,16 @@ class Machine:
         nic = f"user,model={model}" if network == "nat" else "none"
         if win11 and (cfg["ram"]<4096 or cfg["cores"]<2 or cfg["disk"]<64):
             raise ValueError("Windows 11 needs at least 4096 MiB, 2 CPU cores and a 64 GiB disk.")
+        disk = self.directory / (profile + ".img")
+        if self.medium is None:
+            if not disk.is_file():
+                raise ValueError("No saved disk for this system. Select your installed system in Virtual disks, or choose an installation ISO.")
+            with disk.open("rb") as image:
+                first_sectors = image.read(1024)
+            if not any(first_sectors) and disk.stat().st_blocks == 0:
+                raise ValueError("This virtual disk has no stored data. Select your installed system in Virtual disks, or attach its installation ISO.")
+            if profile not in {"linux", "win11"} and not any(first_sectors[:512]):
+                raise ValueError("This Windows disk has an empty boot sector. Select the previously installed system in Virtual disks, or attach the Windows ISO for installation or repair.")
         base, env, self.acceleration, self.incremental = engine()
         cmd = list(base)
         raye = profile == "linux" and cfg.get("preset") == "raye"
@@ -260,7 +281,6 @@ class Machine:
                 raise ValueError("Unknown Raye resolution.")
             width, height = sizes[resolution]
             video = ["-device", f"VGA,edid=on,xres={width},yres={height},refresh_rate={target*1000}"]
-        disk = self.directory / (profile + ".img")
         if not disk.exists():
             with disk.open("xb") as f:
                 f.truncate(cfg["disk"] * 1024**3)
@@ -278,10 +298,10 @@ class Machine:
         if self.medium:
             if win11:
                 cmd += ["-drive","file="+str(self.medium).replace(",",",,")+",format=raw,if=none,media=cdrom,readonly=on,id=install",
-                        "-device","ide-cd,drive=install,bus=ide.1","-boot","order=c,once=d,menu=on"]
+                        "-device","ide-cd,drive=install,bus=ide.1"]
             else:
-                cmd += ["-drive", "file=" + str(self.medium).replace(",", ",,") + ",media=cdrom,readonly=on,if=ide,index=2",
-                    "-boot", "order=c,once=d,menu=on"]
+                cmd += ["-drive", "file=" + str(self.medium).replace(",", ",,") + ",format=raw,media=cdrom,readonly=on,if=ide,index=2"]
+        cmd += ["-boot", "order=c,once=dc,menu=on" if self.medium else "order=c,menu=on"]
         self.profile = profile
         self.config = dict(cfg, network=network, adapter=adapter, target=target, disk=disk.stat().st_size // 1024**3)
         self.stop()
@@ -321,6 +341,14 @@ class Machine:
         except Exception:
             self.stop()
             raise
+        if self.last_profile != profile:
+            staged = self.last_profile_file.with_suffix(".tmp")
+            try:
+                staged.write_text(profile)
+                staged.replace(self.last_profile_file)
+            except OSError as error:
+                print(f"Could not remember the selected system: {error}", file=sys.stderr)
+            self.last_profile = profile
         return self.state()
 
     def stop(self):

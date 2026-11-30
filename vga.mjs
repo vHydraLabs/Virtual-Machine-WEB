@@ -35,10 +35,17 @@ export class VgaDisplay {
       await this.discover();
       if (!this.vram) return;
     }
-    if (now>=this.nextMode) {
+    if(this.registerView) {
+      this.mode.set(this.registerView);
+    } else if (now>=this.nextMode) {
       this.nextMode=now+(this.packed ? this.modeInterval : 200);
       await this.monitor.command("pmemsave",{val:this.registerAddress,size:20,filename:"/vbe.reg"},null);
       this.mode=this.module.FS.readFile("/vbe.reg");
+      const hint=this.module.vbeRegisterAddress, heap=this.module.HEAPU8;
+      if(hint>0 && !(hint%2) && hint+20<=heap.length && (word(this.mode,0)&0xfff0)===0xb0c0 && (word(this.mode,8)&1)) {
+        const candidate=heap.subarray(hint,hint+20);
+        if([0,2,4,6,8,12].every(at=>word(candidate,at)===word(this.mode,at))) this.registerView=candidate;
+      }
     }
     const heap=this.module.HEAPU8, mode=this.mode;
     this.packed=false;

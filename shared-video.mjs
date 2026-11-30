@@ -21,12 +21,14 @@ export class SharedDisplay {
       this.priorWords=size%4===0 ? new Uint32Array(this.snapshot.buffer) : null;
       this.full=true;
     }
+    this.regs=layout.regs ? new Uint16Array(memory,layout.regs,10) : null;
+    this.vram=layout.vram;this.capacity=layout.capacity;
     Object.assign(this,{width,height,format,memory,stride});
     if(!this.request) {this.next=0;this.request=requestAnimationFrame(this.tick);}
   }
   stop() {
     cancelAnimationFrame(this.request);
-    this.request=0;this.memory=this.live=this.words=this.snapshot=this.priorWords=null;
+    this.request=0;this.regs=null;this.memory=this.live=this.words=this.snapshot=this.priorWords=null;
   }
   tick(time) {
     this.request=requestAnimationFrame(this.tick);
@@ -36,6 +38,19 @@ export class SharedDisplay {
     try {this.paint();} catch(error){this.stop();this.onError(error);}
   }
   paint() {
+    if(this.regs) {
+      const r=this.regs, bpp=this.stride/this.width;
+      if(!(Atomics.load(r,4)&1) || Atomics.load(r,1)!==this.width || Atomics.load(r,2)!==this.height ||
+        Atomics.load(r,3)!==bpp*8 || (Atomics.load(r,6)||this.width)!==this.width) return;
+      const offset=Atomics.load(r,9)*this.stride+Atomics.load(r,8)*bpp;
+      const size=this.snapshot.length;
+      if(offset+size>this.capacity) return;
+      const at=this.vram+offset;
+      if(at!==this.live.byteOffset) {
+        this.live=new Uint8Array(this.memory,at,size);
+        this.words=at%4===0 && size%4===0 ? new Uint32Array(this.memory,at,size/4) : null;
+      }
+    }
     let top=0,end=this.height;
     if(!this.full) {
       const live=this.words || this.live, saved=this.words ? this.priorWords : this.snapshot;

@@ -1,0 +1,26 @@
+name: Browser VM video benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [perf/web-120hz]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 scripts/prepare.py
+      - name: Measure changing guest pixels at 1024 × 768
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          python3 -m http.server 8181 --bind 127.0.0.1 --directory dist &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          node scripts/bench-video.cjs

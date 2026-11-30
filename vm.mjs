@@ -210,7 +210,16 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
         fs.writeFile("/vmlinuz",new Uint8Array(bootImages[0]),{canOwn:true});
         fs.writeFile("/initrd",new Uint8Array(bootImages[1]),{canOwn:true});
       }
-      const poll=mod.TTY.stream_ops.poll;
+      // QMP's stdio chardev is nonblocking. If it drains the queue between
+      // poll and read, EAGAIN returns control to QEMU's device loop. A blocking
+      // PTY read here would also stop timers, video and subsequent QMP replies.
+      const tty=mod.TTY.stream_ops;
+      const read=tty.read;
+      tty.read=(stream,buffer,offset,length)=>{
+        if(length && !monitor.readable) throw new fs.ErrnoError(6); // WASI EAGAIN
+        return read(stream,buffer,offset,length);
+      };
+      const poll=tty.poll;
       mod.TTY.stream_ops.poll=(stream,timeout)=>monitor.readable?poll(stream,timeout):4;
     }],
     stderr:byte=>{

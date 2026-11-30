@@ -1,38 +1,41 @@
-name: Browser VM video benchmark
+name: Apple Silicon browser video benchmark
 on:
-  workflow_dispatch:
   push:
     branches: [perf/web-120hz]
+    paths: ['.github/workflows/video-rate.yml']
 permissions:
   contents: read
 jobs:
   benchmark:
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [baseline, candidate]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    runs-on: macos-15
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ca548e7761391fa00cca0a66abf2d87362828de7
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: python3 scripts/prepare.py
-      - name: Select baseline display implementation
-        if: matrix.version == 'baseline'
+      - name: Measure the published renderer on Apple Silicon
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          EXPECT_SHARED: 1
         run: |
-          for file in app.js video.mjs vm.mjs vga.mjs; do
-            git show cd42aea5d2f334d21a078f5ea3eb505987c77fc3:"$file" > "dist/$file"
-          done
-      - name: Measure changing guest pixels at 1024 × 768
-        run: |
+          sysctl -n machdep.cpu.brand_string
+          brew install i686-elf-binutils
+          mkdir -p "$RUNNER_TEMP/guest-as"
+          ln -s "$(command -v i686-elf-as)" "$RUNNER_TEMP/guest-as/as"
+          ln -s "$(command -v i686-elf-objcopy)" "$RUNNER_TEMP/guest-as/objcopy"
+          export PATH="$RUNNER_TEMP/guest-as:$PATH"
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
           export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
-          export CHROME_BIN="$(command -v google-chrome)"
+          export CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          if [ ! -x "$CHROME_BIN" ]; then
+            "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install chromium
+            unset CHROME_BIN
+          fi
           python3 -m http.server 8181 --bind 127.0.0.1 --directory dist &
-          server_pid=$!
-          trap 'kill "$server_pid"' EXIT
-          EXPECT_SHARED='${{ matrix.version == 'candidate' && '1' || '0' }}' node scripts/bench-video.cjs
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          node scripts/bench-video.cjs

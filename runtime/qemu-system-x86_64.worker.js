@@ -109,6 +109,7 @@ function handleMessage(e) {
         }
       }
 
+      Module['pacePoll'] = e.data.pacePoll;
       Module['wasmMemory'] = e.data.wasmMemory;
 
       Module['buffer'] = Module['wasmMemory'].buffer;

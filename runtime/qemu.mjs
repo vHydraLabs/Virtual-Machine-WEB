@@ -3939,6 +3939,7 @@ var PThread = {
   worker.postMessage({
    "cmd": "load",
    "handlers": handlers,
+   "pacePoll": !!Module["pacePoll"],
    "urlOrBlob": Module["mainScriptUrlOrBlob"],
    "wasmMemory": wasmMemory,
    "wasmModule": wasmModule
@@ -5794,7 +5795,20 @@ var PTY_wrapPoll = impl => PTY_handleSleep(wakeUp => {
  }
 });
 
-var ___syscall_poll = (fds, nfds, timeout) => PTY_wrapPoll(() => xterm_pty_old_poll(fds, nfds, timeout));
+var pollSleepWord;
+var ___syscall_poll = (fds, nfds, timeout) => {
+ if (!ENVIRONMENT_IS_PTHREAD || !Module["pacePoll"]) {
+  return PTY_wrapPoll(() => xterm_pty_old_poll(fds, nfds, timeout));
+ }
+ const ready = nfds ? PTY_wrapPoll(() => xterm_pty_old_poll(fds, nfds, timeout)) : 0;
+ // The port implements an immediate fd probe, even for a blocking poll.
+ // Keep an idle QEMU thread from consuming CPU in a loop of browser RPCs.
+ if (ready === 0 && timeout !== 0) {
+  pollSleepWord ||= new Int32Array(new SharedArrayBuffer(4));
+  Atomics.wait(pollSleepWord, 0, 0, 1);
+ }
+ return ready;
+};
 
 function ___syscall_readlinkat(dirfd, path, buf, bufsize) {
  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(32, 1, dirfd, path, buf, bufsize);

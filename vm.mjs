@@ -79,9 +79,10 @@ function publishChanges({width,height,rgb,format="rgb"}) {
 }
 async function watchKernel() {
   let tail="", stage=0;
-  while(active && stage<2) {
+  while(active) {
     const chunk=await monitor.command("ringbuf-read",{device:"bootlog",size:65536},null);
     if(!active) return;
+    if(chunk) post("bootLog",{chunk});
     tail+=chunk;
     const panic=/Kernel panic - not syncing: ([^\r\n]+)[\r\n]/.exec(tail);
     if(panic) {
@@ -89,9 +90,9 @@ async function watchKernel() {
       return;
     }
     if(stage===0 && tail.includes("Linux version ")) {stage=1;post("kernel",{stage:"linux"});}
-    if(/Run \/init as init process|systemd\[1\]/.test(tail)) {stage=2;post("kernel",{stage:"userspace"});}
+    if(stage<2 && /Run \/init as init process|systemd\[1\]/.test(tail)) {stage=2;post("kernel",{stage:"userspace"});}
     tail=tail.slice(-256);
-    if(stage<2) await wait(1000);
+    await wait(stage<2 ? 1000 : 3000);
   }
 }
 let acknowledgeFrame;
@@ -179,7 +180,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
   monitor=new Monitor(async()=>{
     try {
       await monitor.command("qmp_capabilities",{},90000);
-      clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib,ram});
+      clearTimeout(bootTimer);active=true;post("running",{gib:disk?.gib,ram,direct:!!direct});
       if(direct) watchKernel().catch(error=>console.warn("Guest serial:",error.message));
       await capture(target);
     }catch(e){finish(lastError?Error(lastError):e);}

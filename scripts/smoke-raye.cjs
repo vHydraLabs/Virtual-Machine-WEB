@@ -47,6 +47,9 @@ const {chromium}=require("playwright");
     await page.waitForFunction(()=>document.body.dataset.kernelStage==="userspace" || document.querySelector("#error").textContent,null,{timeout:480000});
     const error=await page.locator("#error").textContent();
     if(error) throw Error(error);
+    const serial=await page.locator("#bootLines").innerText();
+    if(!await page.locator("#bootLog").isVisible() || !/Run \/init as init process|systemd\[1\]/.test(serial))
+      throw Error("Expected the guest's userspace milestone in the visible boot log.");
     console.log("Raye Linux amd64 ejecutó /init desde su ISO oficial con la RAM automática.");
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

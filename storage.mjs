@@ -20,10 +20,20 @@ export function mountFile(fs,path,size,read,write) {
     }
   };
 }
-export function attachIso(fs,file) {
+export function attachIso(fs,file,readAhead=false) {
   const reader=new FileReaderSync();
+  const block=256*1024;
+  let start=-1, bytes=new Uint8Array(0);
   mountFile(fs,"/cd.iso",file.size,(out,at)=>{
-    out.set(new Uint8Array(reader.readAsArrayBuffer(file.slice(at,at+out.length))));
+    if(!readAhead || out.length>=block) {
+      out.set(new Uint8Array(reader.readAsArrayBuffer(file.slice(at,at+out.length))));
+      return;
+    }
+    if(at<start || at+out.length>start+bytes.length) {
+      start=Math.floor(at/block)*block;
+      bytes=new Uint8Array(reader.readAsArrayBuffer(file.slice(start,Math.max(start+block,at+out.length))));
+    }
+    out.set(bytes.subarray(at-start,at-start+out.length));
   });
 }
 const scope=new URL("./",self.location.href).pathname;

@@ -186,7 +186,10 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
   if(diagnostic) args.push("-drive","file=/rom/probe.img,if=floppy,format=raw,readonly=on","-boot","order=a","-debugcon","file:/probe.log");
   else {
     args.push("-drive","file=/disk.raw,format=raw,if=ide,index=0");
-    if(iso) args.push("-drive","file=/cd.iso,format=raw,media=cdrom,if=ide,index=2,readonly=on","-boot",direct?"order=c":"order=c,once=d");
+    if(direct) args.push("-device","virtio-scsi-pci,id=live-scsi,romfile=",
+      "-drive","file=/cd.iso,if=none,id=live-iso,format=raw,media=cdrom,readonly=on",
+      "-device","scsi-cd,drive=live-iso,bus=live-scsi.0","-boot","order=c");
+    else if(iso) args.push("-drive","file=/cd.iso,format=raw,media=cdrom,if=ide,index=2,readonly=on","-boot","order=c,once=d");
     else args.push("-boot","order=c");
     if(direct) {
       args.push("-kernel","/vmlinuz","-initrd","/initrd","-append","boot=casper noprompt nopersistent raye.try vga=normal console=ttyS0,115200 console=tty0 ---");
@@ -205,7 +208,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
   },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Shutting down…",es:"Apagando…"});});
   bootTimer=setTimeout(()=>finish(lastError?Error(lastError):notice("QEMU did not start its monitor. Try less memory or an up-to-date desktop browser.","QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);
   moduleInstance=await startQemu({
-    ...(target===120 ? {onVbeRegisters(address){moduleInstance.vbeRegisterAddress=address;}} : {}),
+    ...((target===120 || direct) ? {onVbeRegisters(address){moduleInstance.vbeRegisterAddress=address;}} : {}),
     taskMailbox:!!direct, websocket:net.websocket,
     onRuntimeInitialized() {
       if(net.websocket) {
@@ -224,7 +227,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
           const floppy=new Uint8Array(1474560);floppy.set(roms[i]);fs.writeFile("/rom/probe.img",floppy);
         } else fs.writeFile("/rom/"+name,roms[i]);
       });
-      if(!diagnostic){disk.mount(fs);if(iso) attachIso(fs,iso);}
+      if(!diagnostic){disk.mount(fs);if(iso) attachIso(fs,iso,!!direct);}
       if(bootImages) {
         fs.writeFile("/vmlinuz",new Uint8Array(bootImages[0]),{canOwn:true});
         fs.writeFile("/initrd",new Uint8Array(bootImages[1]),{canOwn:true});

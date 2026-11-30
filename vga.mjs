@@ -42,7 +42,8 @@ export class VgaDisplay {
       await this.monitor.command("pmemsave",{val:this.registerAddress,size:20,filename:"/vbe.reg"},null);
       this.mode=this.module.FS.readFile("/vbe.reg");
       const hint=this.module.vbeRegisterAddress, heap=this.module.HEAPU8;
-      if(hint>0 && !(hint%2) && hint+20<=heap.length && (word(this.mode,0)&0xfff0)===0xb0c0 && (word(this.mode,8)&1)) {
+      if(hint>=2302 && !(hint%2) && hint+20<=heap.length &&
+         new DataView(heap.buffer).getUint32(hint-2302+4,true)===this.vram) {
         const candidate=heap.subarray(hint,hint+20);
         if([0,2,4,6,8,12].every(at=>word(candidate,at)===word(this.mode,at))) this.registerView=candidate;
       }

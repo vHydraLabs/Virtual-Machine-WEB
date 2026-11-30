@@ -27,6 +27,20 @@ const {chromium}=require("playwright");
       if(!/Run \/init as init process|systemd\[1\]/.test(serial))
         throw Error("Missing guest userspace milestone in the boot log.");
       console.log("Raye reached early userspace from its official ISO.");
+      const {execFileSync}=require("node:child_process");
+      const fs=require("node:fs");
+      for(let iteration=0;iteration<12;iteration++){
+        await new Promise(resolve=>setTimeout(resolve,20000));
+        const canvas=page.locator("#screen");
+        const shot=await canvas.screenshot({timeout:12000,animations:"allow"});
+        fs.writeFileSync("raye-screen.png",shot);
+        const transcript=execFileSync("tesseract",["stdin","stdout","--psm","6"],{input:shot,encoding:"utf8",stdio:["pipe","pipe","ignore"]});
+        const tail=(await page.locator("#bootLines").textContent()).slice(-650);
+        console.log("Visible Raye screen",JSON.stringify(transcript.slice(-850)),"Guest serial tail",tail);
+        if(/(?:install raye|try raye linux|activities|applications menu)/i.test(transcript)) {
+          console.log("Raye desktop text visible");break;
+        }
+      }
     } finally {
       console.log("Display:",await page.locator("#fps").textContent());
       console.log("Guest serial:",(await page.locator("#bootLines").textContent()).slice(-2500));

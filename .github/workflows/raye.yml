@@ -2,7 +2,7 @@ name: Probar Raye Linux 1.0 amd64
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fix/raye-optical-io]
     paths:
       - '.github/workflows/raye.yml'
       - 'scripts/smoke-raye.cjs'
@@ -24,6 +24,7 @@ jobs:
       - run: python3 scripts/prepare.py
       - name: Arrancar la ISO oficial en Chrome
         run: |
+          command -v tesseract || (sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr)
           export HYDRA_RAYE_ISO="$RUNNER_TEMP/raye-1.0-amd64.iso"
           curl -fL --retry 2 --max-time 300 -o "$HYDRA_RAYE_ISO" https://dl.rayelinux.com/iso/1.0/raye-1.0-amd64.iso
           echo "a2532801ee84985cbbcf43270b2e33a66a2f3cd004a648bddce271ad81a13687  $HYDRA_RAYE_ISO" | sha256sum -c -

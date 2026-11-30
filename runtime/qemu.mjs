@@ -6064,7 +6064,10 @@ var callUserCallback = func => {
 
 function __emscripten_thread_mailbox_await(pthread_ptr) {
  pthread_ptr >>>= 0;
- if (typeof Atomics.waitAsync === "function") {
+ // With the Raye CPU busy, synchronous pthread I/O can keep queueing new
+ // waitAsync microtasks on the device worker. Use Emscripten's postMessage
+ // mailbox there so QMP input, video timers and disk callbacks get turns.
+ if (!Module["taskMailbox"] && typeof Atomics.waitAsync === "function") {
   var wait = Atomics.waitAsync(HEAP32, ((pthread_ptr) >>> 2), pthread_ptr);
   wait.value.then(checkMailbox);
   var waitingAsync = pthread_ptr + 128;

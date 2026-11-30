@@ -187,7 +187,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
   },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Shutting down…",es:"Apagando…"});});
   bootTimer=setTimeout(()=>finish(lastError?Error(lastError):notice("QEMU did not start its monitor. Try less memory or an up-to-date desktop browser.","QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);
   moduleInstance=await startQemu({
-    websocket:net.websocket,
+    taskMailbox:!!direct, websocket:net.websocket,
     onRuntimeInitialized() {
       if(net.websocket) {
         net.websocket.on("open",()=>post("network",{state:"up"}));

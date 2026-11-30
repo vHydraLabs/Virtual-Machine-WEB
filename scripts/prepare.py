@@ -14,7 +14,7 @@ root = Path(__file__).resolve().parents[1]
 output = root / "dist"
 output.mkdir(exist_ok=True)
 for entry in ["disk-worker.mjs", "disk-panel.mjs", "display-controls.mjs", "network.html", "mac.html", "index.html", "creditos.html", "style.css", "web-theme.css", "app.js", "isolation-sw.js",
-              "vm.mjs", "memory.mjs", "iso-boot.mjs", "profiles.mjs", "locale.mjs", "credits.mjs", "vga.mjs", "video.mjs", "monitor.mjs", "storage.mjs", "_headers", ".nojekyll"]:
+              "shared-video.mjs", "vm.mjs", "memory.mjs", "iso-boot.mjs", "profiles.mjs", "locale.mjs", "credits.mjs", "vga.mjs", "video.mjs", "monitor.mjs", "storage.mjs", "_headers", ".nojekyll"]:
     shutil.copy2(root / entry, output / entry)
 # Serve the profile image from Pages alongside the isolated console.
 avatar_url = "https://avatars.githubusercontent.com/u/359915261?v=4&s=320"

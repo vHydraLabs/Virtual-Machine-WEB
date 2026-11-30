@@ -100,7 +100,8 @@ async function capture(target) {
   const interval=1000/target;
   let deadline=performance.now();
   let nextHeartbeat=0;
-  const display=new VgaDisplay(moduleInstance,monitor);
+  const display=new VgaDisplay(moduleInstance,monitor,target===120 ? interval : 200);
+  let layout=null;
   while(active) {
     if(!shown) { await wait(200); deadline=performance.now(); continue; }
     if(frameInFlight) await new Promise(resolve=>{acknowledgeFrame=resolve;});
@@ -108,7 +109,20 @@ async function capture(target) {
     {
       const frame=await display.getFrame();
       if (!active) return;
-      if (frame) publishChanges(frame);
+      if(target===120 && frame && display.packed) {
+        const {rgb,width,height,format}=frame;
+        if(!layout || layout.offset!==rgb.byteOffset || layout.width!==width || layout.height!==height || layout.format!==format) {
+          const memory=layout ? undefined : rgb.buffer;
+          layout={offset:rgb.byteOffset,width,height,format};
+          post("sharedDisplay",{...layout,memory});
+        }
+      } else {
+        if(layout) {
+          post("endSharedDisplay"); layout=null;
+          previousPixels=previousWords=liveWords=null;
+        }
+        if(frame) publishChanges(frame);
+      }
       if(performance.now()>=nextHeartbeat){
         nextHeartbeat=performance.now()+1000;
         post("displayStatus",{state:display.state});

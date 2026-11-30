@@ -1,3 +1,4 @@
+import {SharedDisplay} from "./shared-video.mjs";
 import {setupDisks} from "./disk-panel.mjs";
 import {setupDisplayControls} from "./display-controls.mjs";
 import {notice,setupLanguage,text} from "./locale.mjs";
@@ -41,7 +42,15 @@ function update() {
     text("The disk stays in this browser. Manage it in Virtual disks.","El disco se guarda en este navegador. Administralo en Discos virtuales.");
   document.body.dataset.running = String(running);
 }
+function drawFrame(frame) {
+  video.draw(frame); frames++;
+  const info=frame.width+" × "+frame.height+" · "+video.name;
+  if(el("engineInfo").textContent!==info) el("engineInfo").textContent=info;
+  if(el("screen").hidden){el("empty").hidden=true; el("screen").hidden=false;}
+}
+const sharedDisplay=new SharedDisplay(drawFrame,error=>stop(error.message,error.es));
 function stop(message,es) {
+  sharedDisplay.stop();
   linkState="";renderLink();
   currentError=[message,es];
   worker?.terminate(); worker = undefined; running = false;
@@ -120,12 +129,14 @@ el("start").onclick = async () => {
         case "probe": document.body.dataset.probeTail = data.tail; return;
         case "displayStatus":
           displayState=data.state;lastHeartbeat=performance.now();return;
+        case "sharedDisplay":
+          try {sharedDisplay.set(data);} catch(error){stop(error.message,error.es);}
+          return;
+        case "endSharedDisplay": sharedDisplay.stop(); return;
         case "frame":
           lastHeartbeat=performance.now();
           try {
-            video.draw(data); frames++;
-            el("empty").hidden = true; el("screen").hidden = false;
-            el("engineInfo").textContent = data.width + " × " + data.height + " · " + video.name;
+            drawFrame(data);
             vm.postMessage({type:"painted",buffer:data.buffer},[data.buffer]);
           } catch (error) {stop(error.message,error.es);}
       }

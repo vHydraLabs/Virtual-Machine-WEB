@@ -11,7 +11,7 @@ export function createVideo(canvas) {
         canvas.width = width = frame.width; canvas.height = height = frame.height;
       }
       const step=frame.format==="bgrx"?4:3, bgr=frame.format!=="rgb";
-      const rgb = new Uint8Array(frame.buffer,0,width*frame.rows*step);
+      const rgb = new Uint8Array(frame.buffer,frame.byteOffset || 0,width*frame.rows*step);
       const img = ctx.createImageData(width,frame.rows);
       for (let i=0,j=0;i<rgb.length;i+=step,j+=4) {
         img.data[j]=rgb[i+(bgr?2:0)]; img.data[j+1]=rgb[i+1]; img.data[j+2]=rgb[i+(bgr?0:2)]; img.data[j+3]=255;
@@ -47,7 +47,7 @@ export function createVideo(canvas) {
       canvas.width=width=frame.width; canvas.height=height=frame.height; gl.viewport(0,0,width,height);
       gl.texImage2D(gl.TEXTURE_2D,0,rgba?gl.RGBA8:gl.RGB8,width,height,0,channels,gl.UNSIGNED_BYTE,null);
     }
-    gl.texSubImage2D(gl.TEXTURE_2D,0,0,frame.top,width,frame.rows,channels,gl.UNSIGNED_BYTE,new Uint8Array(frame.buffer,0,width*frame.rows*(rgba?4:3)));
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,frame.top,width,frame.rows,channels,gl.UNSIGNED_BYTE,new Uint8Array(frame.buffer,frame.byteOffset || 0,width*frame.rows*(rgba?4:3)));
     gl.drawArrays(gl.TRIANGLES,0,3);
   }};
 }

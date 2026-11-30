@@ -215,7 +215,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
       // PTY read here would also stop timers, video and subsequent QMP replies.
       const tty=mod.TTY.stream_ops;
       const read=tty.read;
-      tty.read=(stream,buffer,offset,length)=>{
+      if(direct) tty.read=(stream,buffer,offset,length)=>{
         if(length && !monitor.readable) throw new fs.ErrnoError(6); // WASI EAGAIN
         return read(stream,buffer,offset,length);
       };

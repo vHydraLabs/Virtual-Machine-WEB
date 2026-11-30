@@ -21,7 +21,7 @@ function renderLink() {
   const labels={up:["Ethernet connected","Ethernet conectada"],down:["Gateway disconnected","Pasarela desconectada"],pending:["Connecting to gateway…","Conectando a la pasarela…"]};
   el("linkState").textContent=labels[linkState]?text(...labels[linkState]):"";
 }
-let displayState="waiting", lastHeartbeat=0;
+let displayState="waiting", lastHeartbeat=0, lastSerial=-Infinity;
 const settings = ["profile", "ram", "cores", "disk", "choose", "clear", "bootMode", "target", "network", "adapter", "relay", "cache"];
 const keysDown = new Set(), buttonsDown = new Set();
 function update() {
@@ -74,7 +74,7 @@ el("start").onclick = async () => {
   if (!ready || worker) return;
   try {
     linkState=el("network").value==="relay"?"pending":"";renderLink();
-    displayState="waiting";lastHeartbeat=performance.now();
+    displayState="waiting";lastHeartbeat=performance.now();lastSerial=-Infinity;
     currentError=[]; el("error").textContent="";
     const ram = el("ram");
     if (ram.validity.badInput) throw notice("Enter memory as a whole number of MiB.","Escribí la memoria en MiB enteros.");
@@ -104,6 +104,7 @@ el("start").onclick = async () => {
           if (data.gib) el("disk").value = String(data.gib);
           el("viewport").focus(); return;
         case "bootLog": {
+          lastSerial=performance.now();
           const log=el("bootLines");
           const follow=log.scrollHeight-log.clientHeight-log.scrollTop<8;
           const clean=data.chunk.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b-\x1f\x7f]/g,"");
@@ -113,7 +114,7 @@ el("start").onclick = async () => {
         }
         case "kernel":
           document.body.dataset.kernelStage = data.stage;
-          status(data.stage==="linux"?"Raye kernel started":"Raye reached early userspace",data.stage==="linux"?"Kernel de Raye iniciado":"Raye llegó al inicio del sistema de usuarios");
+          status(data.stage==="linux"?"Raye kernel started":"Raye reached early userspace",data.stage==="linux"?"Kernel de Raye iniciado":"Raye está iniciando el sistema live");
           return;
         case "booted": document.body.dataset.booted = "true"; return;
         case "probe": document.body.dataset.probeTail = data.tail; return;
@@ -144,6 +145,7 @@ setInterval(() => {
     else if (now-lastHeartbeat>4000) value=text("Waiting for QEMU","Esperando a QEMU");
     else if (displayState==="unsupported") value=text("Unsupported video mode","Modo de video no compatible");
     else if (displayState==="waiting") value=text("Waiting for guest display","Esperando la pantalla del invitado");
+    else if(now-lastSerial<4000) value=text("Boot log active","Registro de arranque activo");
     else value=text("No screen changes","Sin cambios en la pantalla");
     el("fps").textContent=value;
   }

@@ -499,7 +499,7 @@ function instantiate_wasm() {
  const wasm_begin = tmp_body_begin + tmp_body_size + 4;
  const import_vec_size = memory_v.getInt32(wasm_begin + wasm_size, true);
  const import_vec_begin = wasm_begin + wasm_size + 4;
- const wasmBytes = new Uint8Array(HEAP8.slice(wasm_begin, wasm_begin + wasm_size));
+ const wasmBytes = HEAPU8.subarray(wasm_begin, wasm_begin + wasm_size);
  var helper = {};
  for (var i = 0; i < import_vec_size / 4; i++) {
   helper[i] = wasmTable.get(memory_v.getInt32(import_vec_begin + i * 4, true));
@@ -511,7 +511,6 @@ function instantiate_wasm() {
   },
   "helper": helper
  });
- Module.__wasm32_tb.inst_gc_registry.register(inst, "instance");
  const fidx = addFunction(inst.exports.start, "ii");
  return fidx;
 }
@@ -522,6 +521,11 @@ function remove_module_js() {
  for (var i = 0; i < remove_n * 4; i += 4) {
   removeFunction(memory_v.getInt32(Module.__wasm32_tb.to_remove_instance_ptr + i, true));
  }
+ // TCG consumes this per-vCPU counter after eviction. The table and its JS
+ // mirror have both released these functions. Waiting for a GC callback here
+ // can strand the vCPU in Asyncify while QEMU holds its main loop lock.
+ const released = Module.__wasm32_tb.instance_garbage_collected_ptr;
+ memory_v.setUint32(released, memory_v.getUint32(released, true) + remove_n, true);
  memory_v.setInt32(Module.__wasm32_tb.to_remove_instance_idx_ptr, 0, true);
 }
 
@@ -531,14 +535,7 @@ function init_wasm32_js(tb_ptr_ptr, cur_core_num, to_remove_instance_ptr, to_rem
   cur_core_num: cur_core_num,
   to_remove_instance_ptr: to_remove_instance_ptr >>> 0,
   to_remove_instance_idx_ptr: to_remove_instance_idx_ptr >>> 0,
-  instance_garbage_collected_ptr: instance_garbage_collected_ptr >>> 0,
-  inst_gc_registry: new FinalizationRegistry(i => {
-   if (i == "instance") {
-    const memory_v = new DataView(HEAP8.buffer);
-    let v = memory_v.getInt32(Module.__wasm32_tb.instance_garbage_collected_ptr, true);
-    memory_v.setInt32(Module.__wasm32_tb.instance_garbage_collected_ptr, v + 1, true);
-   }
-  })
+  instance_garbage_collected_ptr: instance_garbage_collected_ptr >>> 0
  };
 }
 

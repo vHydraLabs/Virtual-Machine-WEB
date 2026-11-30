@@ -44,6 +44,26 @@ const {chromium}=require("playwright");
     await page.waitForSelector("#start:enabled");
     await page.locator("#iso").setInputFiles(process.env.HYDRA_RAYE_ISO);
     await page.click("#start");
+    const cdp=await browser.newBrowserCDPSession();
+    const sessions=new Set();
+    cdp.on("Target.receivedMessageFromTarget",async ({sessionId,message})=>{
+      const reply=JSON.parse(message);
+      if(reply.method!=="Debugger.paused" || !sessions.has(sessionId)) return;
+      console.log("Boot stall sample",sessionId,reply.params.callFrames.slice(0,18).map(f=>[f.functionName,f.location.columnNumber]));
+      await cdp.send("Target.sendMessageToTarget",{sessionId,message:JSON.stringify({id:3,method:"Debugger.resume"})}).catch(()=>{});
+    });
+    const sample=setTimeout(async()=>{
+      try {
+        console.log("Console status",await page.locator("#fps").textContent(),await page.locator("#bootLines").textContent().then(s=>s.slice(-1000)));
+        for(const target of (await cdp.send("Target.getTargets")).targetInfos.filter(t=>t.type==="worker")) {
+          const {sessionId}=await cdp.send("Target.attachToTarget",{targetId:target.targetId,flatten:false});
+          sessions.add(sessionId);
+          for(const [id,method] of [[1,"Debugger.enable"],[2,"Debugger.pause"]])
+            await cdp.send("Target.sendMessageToTarget",{sessionId,message:JSON.stringify({id,method})});
+        }
+      }catch(error){console.log("Worker sample:",error.message);}
+    },150000);
+    sample.unref();
     await page.waitForFunction(()=>document.body.dataset.kernelStage==="userspace" || document.querySelector("#error").textContent,null,{timeout:480000});
     const error=await page.locator("#error").textContent();
     if(error) throw Error(error);

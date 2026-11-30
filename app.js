@@ -162,7 +162,10 @@ setInterval(() => {
   }
   lastSample = now; frames = 0;
 },1000);
-document.addEventListener("visibilitychange", () => worker?.postMessage({type:"visible",value:!document.hidden}));
+document.addEventListener("visibilitychange",()=>{
+  worker?.postMessage({type:"visible",value:!document.hidden});
+  if(!document.hidden) sharedDisplay.resume();
+});
 el("power").onclick = () => {worker?.postMessage({type:"power"}); status("Requesting shutdown…","Solicitando apagado…");};
 el("force").onclick = () => {
   if (worker && (!running || confirm(text("Force power off? The guest may lose unsaved changes.","¿Forzar el apagado? El sistema invitado puede perder cambios pendientes.")))) {

@@ -24,18 +24,26 @@ export class SharedDisplay {
     this.vram=layout.vram;this.capacity=layout.capacity;
     this.stride=width*(format==="bgrx"?4:3);
     Object.assign(this,{width,height,format,memory,offset});
-    if(!this.request){this.next=0;this.request=requestAnimationFrame(this.tick);}
+    this.resume();
   }
   stop() {
-    cancelAnimationFrame(this.request);this.request=0;
+    clearTimeout(this.request);this.request=0;
     this.pages=[];this.shown=this.regs=this.memory=null;
   }
-  tick(time) {
-    this.request=requestAnimationFrame(this.tick);
-    const period=1000/120;
-    if(this.next && time+.5<this.next) return;
-    this.next=this.next ? this.next+Math.max(1,Math.floor((time+.5-this.next)/period)+1)*period : time+period;
-    try{this.paint();}catch(error){this.stop();this.onError(error);}
+  resume() {
+    if(this.memory && !this.request && !document.hidden) {
+      this.next=performance.now();
+      this.request=setTimeout(this.tick,0);
+    }
+  }
+  tick() {
+    this.request=0;
+    if(document.hidden || !this.memory) return;
+    try{this.paint();}catch(error){this.stop();this.onError(error);return;}
+    const now=performance.now(), period=1000/120;
+    // Advance past missed deadlines. Waiting uses only the remaining budget.
+    this.next+=Math.max(1,Math.floor((now-this.next)/period)+1)*period;
+    this.request=setTimeout(this.tick,Math.max(0,this.next-now));
   }
   address(size) {
     if(!this.regs) return this.offset;

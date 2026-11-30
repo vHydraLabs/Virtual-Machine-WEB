@@ -1,0 +1,59 @@
+@import url("./style.css") layer(layout);
+
+:root {
+  color-scheme: dark;
+  --bg: #000;
+  --panel: #000;
+  --ink: #fff;
+  --soft: #fff;
+  --line: #fff;
+  --accent: #fff;
+  --shell-ink: #fff;
+  --shell-soft: #fff;
+  --shell-line: #fff;
+  accent-color: white;
+}
+
+body, .settings, .viewer, .tools, .tabbar, #disksDialog, #empty, #viewport {
+  background: black;
+  color: white;
+  box-shadow: none;
+}
+
+a, .setting, .icon, .pane-header svg, .labs, .video-bar, #diskIssue:not(:empty) {
+  color: white;
+}
+
+button, input, select, option, #status, #viewport > #fps, .guide pre, #error:not(:empty) {
+  background: black;
+  color: white;
+  border-color: white;
+  box-shadow: none;
+}
+
+.primary, #viewport > #fps, .guide pre { border: 1px solid white; }
+.link-light, .pick { border-color: white; }
+.corner-line { background: white; }
+#status::before { box-sizing: border-box; border: 1px solid white; background: black; }
+#status.on::before, body[data-running="true"] #status::before { background: white; }
+#disksDialog::backdrop { background: rgb(0 0 0 / 80%); }
+input::placeholder { color: white; opacity: .7; }
+
+.chip-board, .traces, .die, .lid {
+  background: black;
+  border: 1px solid white;
+  box-shadow: none;
+}
+.traces { outline: none; border-style: dashed; }
+.hydra-mark b { background: white; }
+
+.tabbar button[aria-current="page"], .expand-view[aria-pressed="true"] {
+  outline: 1px solid white;
+  outline-offset: -3px;
+}
+button:enabled:hover, summary:hover { text-decoration: underline; text-underline-offset: .18em; }
+.expand-view:hover, .primary:hover:enabled, .tools .setting:hover:enabled, .pick:hover:enabled {
+  outline: 1px solid white;
+  outline-offset: -3px;
+}
+:focus-visible { outline: 2px solid white; outline-offset: 2px; }

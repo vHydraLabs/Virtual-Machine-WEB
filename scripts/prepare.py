@@ -12,7 +12,7 @@ name = "qemu-system-x86_64.wasm"
 root = Path(__file__).resolve().parents[1]
 output = root / "dist"
 output.mkdir(exist_ok=True)
-for entry in ["disk-worker.mjs", "disk-panel.mjs", "display-controls.mjs", "network.html", "mac.html", "index.html", "creditos.html", "style.css", "app.js", "isolation-sw.js",
+for entry in ["disk-worker.mjs", "disk-panel.mjs", "display-controls.mjs", "network.html", "mac.html", "index.html", "creditos.html", "style.css", "web-theme.css", "app.js", "isolation-sw.js",
               "vm.mjs", "memory.mjs", "iso-boot.mjs", "profiles.mjs", "locale.mjs", "credits.mjs", "vga.mjs", "video.mjs", "monitor.mjs", "storage.mjs", "_headers", ".nojekyll"]:
     shutil.copy2(root / entry, output / entry)
 for directory in ["runtime", "rom", "licenses"]:

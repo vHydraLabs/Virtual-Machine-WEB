@@ -18,13 +18,30 @@ const {chromium} = require("playwright");
     await page.locator("#language").selectOption("en");
     await page.locator('a[href="./"]').click();
     await page.waitForSelector("#start:enabled");
-    if(await page.locator("html").evaluate(el=>getComputedStyle(el).colorScheme)!=="light") throw Error("Expected light theme");
-    for(const [selector,color] of [["body","rgb(0, 0, 0)"],[".settings","rgb(255, 255, 255)"],[".tools","rgb(255, 255, 255)"]]) {
-      if(await page.locator(selector).evaluate(el=>getComputedStyle(el).backgroundColor)!==color)
-        throw Error("Unexpected console color for "+selector);
+    async function checkTheme(selector, bordered=true) {
+      const style=await page.locator(selector).evaluate(el=>{
+        const s=getComputedStyle(el);
+        return [s.backgroundColor,s.color,s.borderTopColor,s.borderTopWidth];
+      });
+      if(style[0]!=="rgb(0, 0, 0)" || style[1]!=="rgb(255, 255, 255)" ||
+         (bordered && (style[2]!=="rgb(255, 255, 255)" || parseFloat(style[3])===0)))
+        throw Error("Unexpected monochrome theme on "+selector+": "+style.join(", "));
     }
+    if(await page.locator("html").evaluate(el=>getComputedStyle(el).colorScheme)!=="dark") throw Error("Expected dark web controls");
+    await checkTheme("body",false);
+    for(const selector of [".settings",".tools","#start","#profile","#language"]) await checkTheme(selector);
+    await page.click("#manageDisks");
+    await checkTheme("#disksDialog");
+    await page.click("#closeDisks");
+    await page.setViewportSize({width:390,height:844});
+    await checkTheme(".tabbar");
+    await page.click("#tabSettings");
+    await page.waitForSelector(".settings:visible");
+    await page.click("#tabConsole");
+    await page.setViewportSize({width:1280,height:720});
     await page.click("#full");
     await page.waitForSelector("#exitFull:visible");
+    await checkTheme("#exitFull");
     await page.click("#hudFull");
     if(await page.locator("#exitFull").isVisible() || await page.locator("#fps").isVisible()) throw Error("Overlay remains visible");
     await page.keyboard.press("Alt+Shift+h");

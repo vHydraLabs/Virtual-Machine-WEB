@@ -33,6 +33,7 @@ const workloads={
         });
         await page.goto("http://127.0.0.1:8181/");
         await page.waitForSelector("#start:enabled");
+        await page.locator("details").filter({has:page.locator("#target")}).locator("summary").click();
         await page.selectOption("#target","120");
         await page.click("#start");
         await page.waitForFunction(()=>window.drawTimes.length>2 || document.querySelector("#error").textContent,null,{timeout:90000});

@@ -14,7 +14,7 @@ const {chromium} = require("playwright");
         await img.decode();
         const box=img.getBoundingClientRect();
         return img.naturalWidth>0 && new URL(img.currentSrc).origin===location.origin &&
-          box.width>=40 && box.left>=0 && box.right<=innerWidth;
+          box.width===32 && box.height===32 && box.left>=0 && box.right<=innerWidth;
       });
       if(!visible) throw Error("The Hydra Labs profile logo is missing from the header");
     }

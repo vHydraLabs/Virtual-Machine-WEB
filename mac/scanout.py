@@ -61,6 +61,8 @@ class Scanout:
         self.registers = bytearray(20)
         self.regions = None
         self.next_pci_check = 0
+        self.next_mode_check = 0
+        self.cached_mode = None
         self.condition = threading.Condition()
         self.subscribers = 0
         self.capture_thread = None
@@ -95,6 +97,13 @@ class Scanout:
         return transfer.result()
 
     def mode(self, vm):
+        now = time.monotonic()
+        if now >= self.next_mode_check:
+            self.cached_mode = self._read_mode(vm)
+            self.next_mode_check = now + 0.05
+        return self.cached_mode
+
+    def _read_mode(self, vm):
         if time.monotonic() >= self.next_pci_check:
             self.regions = None
             for bus in vm.qmp("query-pci"):

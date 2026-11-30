@@ -38,6 +38,7 @@
       </div>
       <p class="note" id="nativeMemory"></p>
       <p id="diskHelp" class="note" data-es="El disco se conserva al apagar la máquina.">Your disk stays on this Mac when you shut down.</p>
+      <button type="button" class="disk-open" id="manageDisks"><svg aria-hidden="true"><use href="#drive"/></svg><span data-es="Discos virtuales">Virtual disks</span></button>
       <details class="advanced"><summary data-es="Opciones técnicas">Technical settings</summary>
 <label class="setting"><span data-es="Red">Network</span><select id="network"><option value="nat" data-es="Internet (NAT)">Internet (NAT)</option><option value="off" data-es="Desconectado">Disconnected</option></select></label>
 <label class="setting"><span data-es="Tarjeta Ethernet">Ethernet adapter</span><select id="adapter"><option value="auto" data-es="Automática">Automatic</option><option value="e1000">Intel E1000</option><option value="rtl8139">Realtek RTL8139</option><option value="virtio-net-pci">VirtIO</option></select></label>
@@ -82,6 +83,14 @@
     <button id="tabConsole" aria-controls="consolePane" aria-current="page"><svg><use href="#monitor"/></svg><span data-es="Consola">Console</span></button>
     <button id="tabSettings" aria-controls="settingsPane"><svg><use href="#sliders"/></svg><span data-es="Ajustes">Settings</span></button>
   </nav>
+<dialog id="disksDialog" aria-labelledby="diskTitle"><header class="disk-head"><h2 id="diskTitle" data-es="Discos virtuales">Virtual disks</h2><button id="closeDisks" class="expand-view" data-es="Cerrar">Close</button></header>
+<p id="diskEmpty" data-es="Todavía no hay discos virtuales en esta consola.">No virtual disks in this console yet.</p>
+<label id="diskChooser" class="disk-field"><span data-es="Disco">Disk</span><select id="diskList"></select></label>
+<div id="diskDetails" hidden><p id="diskInfo"></p>
+<div class="disk-edit"><label class="disk-field"><span data-es="Nombre del disco">Disk name</span><input id="diskName" maxlength="60" required></label><button class="expand-view" id="renameDisk" data-es="Renombrar">Rename</button></div>
+<div class="disk-edit"><label class="disk-field"><span data-es="Nueva capacidad (GiB)">New capacity (GiB)</span><input type="number" id="diskGrowTo" min="1" max="128" step="1" required><select id="diskSizes"></select></label><button class="expand-view" id="growDisk" data-es="Ampliar">Grow disk</button></div>
+<p class="note" data-es="Después de ampliar el disco, extendé la partición desde el sistema invitado para usar el espacio nuevo.">After growing a disk, extend its partition inside the guest to use the new space.</p>
+<button id="deleteDisk" class="delete-disk" data-es="Borrar disco…">Delete disk…</button></div><p id="diskIssue" role="alert"></p></dialog>
 </main>
 </body>
 </html>

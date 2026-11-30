@@ -47,7 +47,21 @@ with tempfile.TemporaryDirectory() as tmp:
         with maquina.vm.lock:
             buses=maquina.vm.qmp("query-pci")
         assert not any(d["class_info"]["class"]==0x0200 for bus in buses for d in bus["devices"])
+        disk=next(row for row in api("disks") if row["id"]=="win7")
+        assert disk["busy"]
+        change=dict(id="win7",expected=dict(gib=disk["gib"],name=disk["name"]))
+        from urllib.error import HTTPError
+        try:api("disks",dict(change,action="delete"))
+        except HTTPError as error:assert error.code==400
+        else:raise AssertionError("Deleted a mounted disk")
         api("power",{"force":True})
+        assert any(d["name"]=="Seven" for d in api("disks",dict(change,action="rename",name="Seven")))
+        change["expected"]["name"]="Seven"
+        resized=api("disks",dict(change,action="grow",gib=65))
+        assert next(d for d in resized if d["id"]=="win7")["gib"]==65
+        change["expected"]["gib"]=65
+        assert not any(d["id"]=="win7" for d in api("disks",dict(change,action="delete")))
+        print("Verified list, rename, grow, delete and mounted-disk protection.",flush=True)
     finally:
         server.shutdown();server.server_close()
         maquina.vm.stop();maquina.vm.temp.cleanup()

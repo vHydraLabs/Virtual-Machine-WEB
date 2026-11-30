@@ -2,6 +2,7 @@ import array
 import base64
 import signal
 import fcntl
+from disks import list_disks, edit_disk
 from firmware import start_windows_platform
 import ctypes
 import json
@@ -32,7 +33,7 @@ ISO_LIBRARY = Path(os.environ.get("HYDRA_ISOS", ROOT / "isos")) if SERVER_MODE o
 UTM = Path("/Applications/UTM.app/Contents")
 PROFILES = {"windows-xp", "windows", "win7", "win8", "win10", "win11", "linux"}
 TOKEN = secrets.token_hex(32)
-PAGES = {"/display-controls.mjs":"display-controls.mjs","/": "index.html", "/app.js": "app.js", "/gpu.js": "gpu.js", "/video-codec.js": "video-codec.js", "/video-worker.js": "video-worker.js", "/style.css": "style.css", "/locale.mjs":"locale.mjs"}
+PAGES = {"/disk-panel.mjs":"disk-panel.mjs","/display-controls.mjs":"display-controls.mjs","/": "index.html", "/app.js": "app.js", "/gpu.js": "gpu.js", "/video-codec.js": "video-codec.js", "/video-worker.js": "video-worker.js", "/style.css": "style.css", "/locale.mjs":"locale.mjs"}
 
 
 def iso_library():
@@ -413,7 +414,7 @@ class Handler(BaseHTTPRequestHandler):
             raise PermissionError()
         if method == "GET" and path in PAGES:
             asset = ROOT / PAGES[path]
-            if not asset.exists() and path in {"/style.css","/locale.mjs","/display-controls.mjs"}:
+            if not asset.exists() and path in {"/style.css","/locale.mjs","/display-controls.mjs","/disk-panel.mjs"}:
                 asset = ROOT.parent / PAGES[path]
             data = asset.read_bytes()
             if path == "/":
@@ -475,6 +476,8 @@ class Handler(BaseHTTPRequestHandler):
             result = None
             if method == "GET" and path == "/api/state":
                 result = {**vm.state(), "limits": limits(), "library": sorted(iso_library()) if ISO_LIBRARY is not None else None}
+            elif method=="GET" and path=="/api/disks":
+                result=list_disks(vm,PROFILES)
             elif method == "POST":
                 size = int(self.headers.get("Content-Length", "0"))
                 if size < 0 or size > 8192:
@@ -482,6 +485,9 @@ class Handler(BaseHTTPRequestHandler):
                 cfg = json.loads(self.rfile.read(size) or b"{}")
                 if path == "/api/start":
                     result = vm.start(cfg)
+                elif path=="/api/disks":
+                    edit_disk(vm,PROFILES,cfg)
+                    result=list_disks(vm,PROFILES)
                 elif path == "/api/iso" and not vm.running():
                     if cfg.get("clear"):
                         vm.medium = None

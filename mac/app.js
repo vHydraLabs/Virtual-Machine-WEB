@@ -1,3 +1,4 @@
+import {setupDisks} from "./disk-panel.mjs";
 import {setupDisplayControls} from "./display-controls.mjs";
 import {setupLanguage,text} from "./locale.mjs";
 const el = id => document.getElementById(id);
@@ -125,6 +126,11 @@ el("force").onclick=()=>act(async()=>{
   if(confirm(text("Force power off? You may lose unsaved changes.","¿Cortar la energía de la VM? Podés perder cambios sin guardar."))) sync(await api("power",{force:true}));
 });
 setupDisplayControls();
+setupDisks(async data=>{
+  const rows=await api("disks",data.action==="list"?undefined:data);
+  if(data.action!=="list")sync(await api("state"));
+  return rows;
+});
 function selectTab(tab) {
   document.body.dataset.tab = tab;
   for (const [id, name] of [["tabConsole", "console"], ["tabSettings", "settings"]]) {

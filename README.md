@@ -44,6 +44,12 @@ For **Raye Linux amd64**, leave RAM empty and use **Automatic**. The VM loads th
 
 After installing an OS, shut it down from inside the guest. To boot it again, select the same profile, remove the ISO with **Remove ISO**, and power on. The disk stays in that browser. Clearing site data erases it.
 
+## Virtual disks · Discos virtuales
+
+Open **Virtual disks** in Settings to inspect, rename, grow or delete a disk. Existing installations appear automatically. Browser disks show their logical image-file length. Mac disks show allocated storage. Shut down a guest to edit its disk. After expanding the virtual disk, extend the guest partition to use the extra space.
+
+Desde **Discos virtuales** podés ver, renombrar, ampliar y borrar los discos de esta consola. El nombre visible conserva el vínculo con el sistema instalado. La confirmación de borrado identifica el disco que vas a eliminar.
+
 ## Ethernet and display · Ethernet y pantalla
 
 The Mac launcher includes user-mode NAT with DHCP and DNS. In the browser, select **Technical settings → Network → Ethernet gateway** and connect your own c2w-net gateway. [Setup instructions](https://vhydralabs.github.io/Virtual-Machine-WEB/network.html)

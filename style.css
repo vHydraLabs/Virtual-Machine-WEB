@@ -63,3 +63,12 @@ a{color:#3048b6;text-underline-offset:3px}
 @media(max-width:520px){.console-header{gap:5px}.console-header .corner-line,.console-header>svg{display:none}.console-header h2{margin-right:auto;font-size:.9rem}.expand-view{padding:5px 8px;font-size:.75rem}}
 
 #hudToggle[aria-pressed=false] .showLabel,#hudToggle[aria-pressed=true] .hideLabel{display:none}
+
+.disk-open{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:9px;margin-top:12px;padding:8px 12px;color:var(--accent);font-weight:600;font-size:.86rem;background:#fafbff}
+#disksDialog{width:min(460px,calc(100vw - 30px));border:1px solid var(--line);border-radius:18px;background:white;color:var(--ink);padding:22px;box-shadow:0 25px 80px #202e5140}
+#disksDialog::backdrop{background:#18274466}
+.disk-head,.disk-edit{display:flex;justify-content:space-between;align-items:end;gap:12px}.disk-head{align-items:center;margin-bottom:18px}
+.disk-head h2{font-size:1.35rem}.disk-field{display:grid;gap:4px;flex:1;font-size:.86rem}
+.disk-field select,.disk-field input{width:100%;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fafbff}
+.disk-edit{margin:14px 0}.disk-edit button{border-radius:7px}#diskInfo,#diskEmpty{color:var(--soft);font-size:.88rem;margin:10px 0}
+.delete-disk{color:#a72d3a;border:1px solid #e1adb1;border-radius:7px;padding:6px 10px;margin-top:18px}#diskIssue:not(:empty){color:#a72d3a;margin-top:12px}

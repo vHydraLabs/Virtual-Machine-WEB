@@ -56,7 +56,8 @@ const {chromium} = require("playwright");
       return ctx.getImageData(0,0,1,1).data[0]>220;
     });
     console.log("BIOS VGA mode 12h rendered a guest-written pixel.");
-    page.on("dialog", dlg => dlg.accept());
+    let allowDialog=true;
+    page.on("dialog", dlg => allowDialog?dlg.accept():dlg.dismiss());
     await page.click("#force");
     await page.waitForFunction(() => document.body.dataset.running === "false");
     if (process.env.HYDRA_TEST_ISO) {
@@ -81,6 +82,10 @@ const {chromium} = require("playwright");
           return Math.min(pixel[0],pixel[1],pixel[2])>230;
         });
         if (medium==="ISO local") {
+          await page.click("#manageDisks");
+          await page.waitForSelector("#diskDetails:visible");
+          if(await page.locator("#deleteDisk").isEnabled())throw Error("Running disk exposed destructive controls");
+          await page.click("#closeDisks");
           const readings=[];
           for(let i=0;i<4;i++) {
             await page.waitForTimeout(1000);
@@ -92,7 +97,23 @@ const {chromium} = require("playwright");
         console.log("Arranque gráfico 1024 × 768 desde "+medium);
         await page.click("#force");
         await page.waitForFunction(() => document.body.dataset.running === "false");
-        if (medium==="ISO local") await page.click("#clear");
+        await page.click("#manageDisks");
+        await page.waitForSelector("#diskDetails:visible");
+        if(medium==="ISO local") {
+          await page.fill("#diskName","QA disk");
+          await page.click("#renameDisk");
+          await page.waitForFunction(()=>document.querySelector("#diskList").selectedOptions[0]?.textContent==="QA disk");
+          await page.selectOption("#diskSizes","8");
+          await page.click("#growDisk");
+          await page.waitForFunction(()=>document.querySelector("#diskInfo").textContent.includes("8 GiB"));
+          await page.click("#closeDisks");
+          await page.click("#clear");
+        } else {
+          allowDialog=false;await page.click("#deleteDisk");
+          if(!await page.locator("#diskDetails").isVisible())throw Error("Cancelled deletion removed the disk");
+          allowDialog=true;await page.click("#deleteDisk");await page.waitForSelector("#diskEmpty:visible");
+          await page.click("#closeDisks");
+        }
       }
     }
   } catch (error) {

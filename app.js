@@ -1,6 +1,7 @@
+import {setupDisks} from "./disk-panel.mjs";
 import {setupDisplayControls} from "./display-controls.mjs";
 import {notice,setupLanguage,text} from "./locale.mjs";
-import {profiles,detectProfile} from "./profiles.mjs";
+import {profiles,detectProfile,diskSizes} from "./profiles.mjs";
 import {guestRam} from "./memory.mjs";
 
 const el = id => document.getElementById(id);
@@ -37,7 +38,7 @@ function update() {
   el("cad").disabled = el("power").disabled = !running;
   el("guestLabel").textContent = el("profile").selectedOptions[0].textContent;
   el("diskNote").textContent = test ? text("The boot test uses a diagnostic floppy disk.","La prueba usa un disquete de diagnóstico.") :
-    text("The disk stays in this browser. Its size is set when you create it with an ISO.","El disco se guarda en este navegador. Su tamaño se fija al crearlo con una ISO.");
+    text("The disk stays in this browser. Manage it in Virtual disks.","El disco se guarda en este navegador. Administralo en Discos virtuales.");
   document.body.dataset.running = String(running);
 }
 function stop(message,es) {
@@ -168,6 +169,15 @@ for (const [id,tab] of [["tabConsole","console"],["tabSettings","settings"]]) el
   for (const btn of ["tabConsole","tabSettings"]) el(btn).setAttribute("aria-current",btn === id ? "page" : "false");
 };
 setupDisplayControls();
+setupDisks(data=>new Promise((resolve,reject)=>{
+  const manager=new Worker(new URL("./disk-worker.mjs",import.meta.url),{type:"module"});
+  manager.onmessage=({data:reply})=>{
+    manager.terminate();
+    if(reply.error)reject(notice(reply.error,reply.es));else resolve(reply.rows);
+  };
+  manager.onerror=event=>{manager.terminate();reject(Error(event.message));};
+  manager.postMessage(data);
+}),diskSizes);
 function send(events) {
   if (running && events.length) worker.postMessage({type:"input",events});
 }

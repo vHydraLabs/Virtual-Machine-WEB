@@ -104,6 +104,16 @@ const {chromium} = require("playwright");
       for (const medium of ["ISO local","disco persistente"]) {
         await page.click("#start");
         await page.waitForFunction(() => {
+          const canvas=document.querySelector("#screen");
+          if(canvas.hidden) return false;
+          const ctx=document.createElement("canvas").getContext("2d");
+          ctx.drawImage(canvas,0,0);
+          const [r,g,b]=ctx.getImageData(0,0,1,1).data;
+          return r<20 && g>120 && b<20;
+        },null,{timeout:120000});
+        await page.locator("#viewport").focus();
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(() => {
           const screen=document.querySelector("#screen");
           return (!screen.hidden && screen.width===1024 && screen.height===768) || document.querySelector("#error").textContent;
         },null,{timeout:120000});

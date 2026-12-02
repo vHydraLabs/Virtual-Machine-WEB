@@ -1,6 +1,14 @@
 name: Browser VM video benchmark
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '*video.mjs'
+      - 'vm.mjs'
+      - 'vga.mjs'
+      - 'scripts/bench-video.cjs'
+      - '.github/workflows/video-rate.yml'
   push:
     branches: [main]
     paths:
@@ -32,12 +40,18 @@ jobs:
       - run: python3 scripts/prepare.py
       - name: Select baseline display implementation
         if: matrix.version == 'baseline'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'cd42aea5d2f334d21a078f5ea3eb505987c77fc3' }}
         run: |
+          if git cat-file -e "$BASE:shared-video.mjs"; then
+            git show "$BASE:shared-video.mjs" > dist/shared-video.mjs
+          fi
           for file in app.js video.mjs vm.mjs vga.mjs runtime/qemu.mjs; do
-            git show cd42aea5d2f334d21a078f5ea3eb505987c77fc3:"$file" > "dist/$file"
+            git show "$BASE":"$file" > "dist/$file"
           done
       - name: Measure changing guest pixels at 1024 × 768
         env:
+          CAPTURE_HZ: ${{ github.event_name == 'pull_request' && '60' || '120' }}
           EXPECT_SHARED: ${{ matrix.version == 'candidate' && '1' || '0' }}
         run: |
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1

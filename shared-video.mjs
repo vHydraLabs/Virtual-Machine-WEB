@@ -15,7 +15,8 @@ export class SharedDisplay {
     this.tick=this.tick.bind(this);
   }
   set(layout) {
-    const {width,height,format,offset}=layout;
+    const {width,height,format,offset,target}=layout;
+    this.period=1000/target;
     const memory=layout.memory || this.memory;
     if(this.width!==width || this.height!==height || this.format!==format || this.memory!==memory) {
       this.pages=[];this.shown=null;
@@ -40,7 +41,7 @@ export class SharedDisplay {
     this.request=0;
     if(document.hidden || !this.memory) return;
     try{this.paint();}catch(error){this.stop();this.onError(error);return;}
-    const now=performance.now(), period=1000/120;
+    const now=performance.now(), period=this.period;
     // Advance past missed deadlines. Waiting uses only the remaining budget.
     this.next+=Math.max(1,Math.floor((now-this.next)/period)+1)*period;
     this.request=setTimeout(this.tick,Math.max(0,this.next-now));

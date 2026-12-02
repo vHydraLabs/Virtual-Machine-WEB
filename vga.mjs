@@ -7,6 +7,20 @@ const ega = [
 const planarModes={0x0d:[320,200],0x0e:[640,200],0x10:[640,350],0x12:[640,480]};
 const word = (bytes,at) => bytes[at] | bytes[at+1]<<8;
 
+// QEMU screendump writes a P6 header followed immediately by packed RGB.
+function screenshot(bytes) {
+  let end=0,lines=0;
+  while(end<bytes.length && end<96 && lines<3) {
+    if(bytes[end++]===10) lines++;
+  }
+  const header=String.fromCharCode(...bytes.subarray(0,end));
+  const match=/^P6\r?\n(\d+) (\d+)\r?\n255\r?\n$/.exec(header);
+  if(!match) throw Error("Invalid QEMU screenshot header");
+  const width=Number(match[1]),height=Number(match[2]);
+  if(!width || !height || width*height*3!==bytes.length-end) throw Error("Invalid QEMU screenshot dimensions");
+  return {width,height,rgb:bytes.subarray(end)};
+}
+
 export class VgaDisplay {
   constructor(module,monitor,modeInterval=200) {
     this.modeInterval=modeInterval;
@@ -26,6 +40,24 @@ export class VgaDisplay {
     this.vram=await this.hostAddress(fb.address);
     this.ram=await this.hostAddress(0);
     this.capacity=fb.size; this.registerAddress=regs.address+0x500;
+  }
+  async compatibilityFrame() {
+    this.textSignature=null;
+    this.lastPlanar=null;
+    if(performance.now()<this.nextScreenshot) return;
+    const path="/vga-fallback.ppm", fs=this.module.FS;
+    try {
+      await this.monitor.command("screendump",{filename:path},5000);
+      const frame=screenshot(fs.readFile(path));
+      this.state="compatibility";
+      this.nextScreenshot=performance.now()+250;
+      return frame;
+    } catch {
+      this.state="unsupported";
+      this.nextScreenshot=performance.now()+2000;
+    } finally {
+      if(fs.analyzePath(path).exists) fs.unlink(path);
+    }
   }
   async getFrame() {
     const now=performance.now();
@@ -54,8 +86,7 @@ export class VgaDisplay {
       const bytes=Math.ceil(depth/8),stride=(word(mode,12)||width)*bytes;
       const offset=word(mode,18)*stride+word(mode,16)*bytes;
       this.lastPlanar=null;
-      this.state="unsupported";
-      if (!width || !height || ![15,16,24,32].includes(depth) || offset+(height-1)*stride+width*bytes>this.capacity) return;
+      if (!width || !height || ![15,16,24,32].includes(depth) || offset+(height-1)*stride+width*bytes>this.capacity) return this.compatibilityFrame();
       this.state="ready";
       this.textSignature=null;
       if (bytes>=3 && stride===width*bytes) {
@@ -106,7 +137,7 @@ export class VgaDisplay {
       return;
     }
     this.lastPlanar=null;
-    if (![0,1,2,3,7].includes(legacy)) {this.state="unsupported";return;}
+    if (![0,1,2,3,7].includes(legacy)) return this.compatibilityFrame();
     const cols=word(heap,bda+0x44a), rows=heap[bda+0x484]+1, ch=word(heap,bda+0x485);
     if (!cols || cols>160 || !rows || rows>100 || !ch || ch>32) return;
     this.state="ready";

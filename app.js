@@ -159,6 +159,7 @@ setInterval(() => {
     let value;
     if (frames) value=Math.round(frames*1000/(now-lastSample))+" FPS";
     else if (now-lastHeartbeat>4000) value=text("Waiting for QEMU","Esperando a QEMU");
+    else if (displayState==="compatibility") value=text("Compatibility display","Video de compatibilidad");
     else if (displayState==="unsupported") value=text("Unsupported video mode","Modo de video no compatible");
     else if (displayState==="waiting") value=text("Waiting for guest display","Esperando la pantalla del invitado");
     else if(now-lastSerial<4000) value=text("Boot log active","Registro de arranque activo");

@@ -4,8 +4,9 @@ const http=require("node:http");
 (async()=>{
   const server=http.createServer();
   const token=require("node:crypto").randomUUID();
+  let bootScriptFetched=false;
   const request=new Promise(resolve=>server.on("request",(req,res)=>{
-    if(req.url==="/boot.ipxe") {res.end("#!ipxe\nchain http://192.168.127.254:8182/"+token+"?ip=\u0024{net0/ip}\n");return;}
+    if(req.url==="/boot.ipxe") {bootScriptFetched=true;res.end("#!ipxe\nchain http://192.168.127.254:8182/"+token+"?ip=\u0024{net0/ip}\n");return;}
     if(req.url.startsWith("/"+token+"?ip=192.168.127.")) {res.end("#!ipxe\nexit\n");resolve(req.url);return;}
     res.writeHead(404).end();
   }));
@@ -25,7 +26,7 @@ const http=require("node:http");
     await page.click("#start");
     await page.waitForFunction(()=>document.querySelector("#linkState").textContent==="Ethernet connected" || document.querySelector("#error").textContent,null,{timeout:90000});
     const error=await page.locator("#error").textContent(); if(error) throw Error(error);
-    const url=await Promise.race([request,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Guest did not fetch the test URL")),90000);})]);
+    const url=await Promise.race([request,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(bootScriptFetched ? "iPXE fetched its boot script but did not fetch its DHCP-specific URL" : "Ethernet connected but iPXE did not fetch its boot script")),90000);})]);
     console.log("Guest DHCP and HTTP through WebSocket Ethernet:",url.split("?")[1]);
   } finally {clearTimeout(timer);await browser.close();server.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

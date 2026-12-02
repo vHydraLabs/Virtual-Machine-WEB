@@ -1,5 +1,5 @@
 // A real-mode guest writes a band of VGA memory or flips between two VBE pages.
-// The PIT is set to ~240 Hz so the guest can supply more than 120 changes/s.
+// The PIT is set to ~229 Hz so the guest can supply more than 120 changes/s.
 const fs=require("node:fs");
 const {chromium}=require("playwright");
 const os=require("node:os");
@@ -62,7 +62,7 @@ const original=fs.readFileSync(floppy);
         await page.goto("http://127.0.0.1:8181/");
         await page.waitForSelector("#start:enabled");
         await page.locator("details").filter({has:page.locator("#target")}).locator("summary").click();
-        await page.selectOption("#target","120");
+        await page.selectOption("#target",process.env.CAPTURE_HZ || "120");
         await page.click("#start");
         await page.waitForFunction(()=>window.drawTimes.length>2 || document.querySelector("#error").textContent,null,{timeout:90000});
         const error=await page.locator("#error").textContent();

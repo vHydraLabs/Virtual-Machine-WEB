@@ -104,6 +104,26 @@ const {chromium} = require("playwright");
       for (const medium of ["ISO local","disco persistente"]) {
         await page.click("#start");
         await page.waitForFunction(() => {
+          const canvas=document.querySelector("#screen");
+          if(canvas.hidden) return false;
+          const ctx=document.createElement("canvas").getContext("2d");
+          ctx.drawImage(canvas,0,0);
+          const [r,g,b]=ctx.getImageData(0,0,1,1).data;
+          return r<20 && g>120 && b<20;
+        },null,{timeout:35000});
+        await page.locator("#viewport").focus();
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(() => {
+          const screen=document.querySelector("#screen");
+          if(screen.width!==640 || screen.height!==480) return false;
+          const ctx=document.createElement("canvas").getContext("2d");
+          ctx.drawImage(screen,0,0);
+          const [r,g,b]=ctx.getImageData(0,0,1,1).data;
+          return r<10 && g>90 && g<120 && b>245;
+        },null,{timeout:15000});
+        console.log("Indexed VGA and driver-programmed planar VGA rendered guest palette colors.");
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(() => {
           const screen=document.querySelector("#screen");
           return (!screen.hidden && screen.width===1024 && screen.height===768) || document.querySelector("#error").textContent;
         },null,{timeout:120000});
@@ -153,6 +173,8 @@ const {chromium} = require("playwright");
   } catch (error) {
     console.error(await page.evaluate(() => ({
       status:document.querySelector("#status")?.textContent, error:document.querySelector("#error")?.textContent,
+      video:document.querySelector("#engineInfo")?.textContent, fps:document.querySelector("#fps")?.textContent,
+      pixel:(()=>{const ctx=document.createElement("canvas").getContext("2d");ctx.drawImage(document.querySelector("#screen"),0,0);return [...ctx.getImageData(0,0,1,1).data];})(),
       isolated:crossOriginIsolated, probe:document.body.dataset.probeTail
     })).catch(() => ({})));
     throw error;

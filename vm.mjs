@@ -100,7 +100,7 @@ async function capture(target) {
   const interval=1000/target;
   let deadline=performance.now();
   let nextHeartbeat=0;
-  const display=new VgaDisplay(moduleInstance,monitor,target===120 ? interval : 200);
+  const display=new VgaDisplay(moduleInstance,monitor,interval);
   let layout=null;
   while(active) {
     if(!shown) { await wait(200); deadline=performance.now(); continue; }
@@ -109,12 +109,12 @@ async function capture(target) {
     {
       const frame=await display.getFrame();
       if (!active) return;
-      if(target===120 && frame && display.packed) {
+      if(frame && display.packed) {
         const {rgb,width,height,format}=frame;
         const regs=display.registerView?.byteOffset;
         if(!layout || layout.regs!==regs || (!regs && layout.offset!==rgb.byteOffset) || layout.width!==width || layout.height!==height || layout.format!==format) {
           const memory=layout ? undefined : rgb.buffer;
-          layout={offset:rgb.byteOffset,width,height,format,regs,vram:display.vram,capacity:display.capacity};
+          layout={target,offset:rgb.byteOffset,width,height,format,regs,vram:display.vram,capacity:display.capacity};
           post("sharedDisplay",{...layout,memory});
         }
       } else {
@@ -205,7 +205,7 @@ async function boot({profile,ram:requestedRam,cores,gib,iso,bootMode,network="of
   },event=>{if(event.event==="SHUTDOWN")post("phase",{message:"Shutting down…",es:"Apagando…"});});
   bootTimer=setTimeout(()=>finish(lastError?Error(lastError):notice("QEMU did not start its monitor. Try less memory or an up-to-date desktop browser.","QEMU no inició el monitor. Probá con menos memoria o con un navegador de escritorio actualizado.")),120000);
   moduleInstance=await startQemu({
-    ...(target===120 ? {onVbeRegisters(address){moduleInstance.vbeRegisterAddress=address;}} : {}),
+    onVbeRegisters(address){moduleInstance.vbeRegisterAddress=address;},
     taskMailbox:!!direct, websocket:net.websocket,
     onRuntimeInitialized() {
       if(net.websocket) {

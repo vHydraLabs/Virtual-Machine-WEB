@@ -6,7 +6,8 @@ export function createVideo(canvas) {
   if (!gl) {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw notice("The browser could not create a display surface.","El navegador no ofrece una superficie de video.");
-    return {name:"Canvas", reset(){width=height=0;}, draw(frame){
+    let image;
+    return {name:"Canvas", reset(){width=height=0;shownSlot=-1;image=null;}, draw(frame){
       if (width!==frame.width || height!==frame.height) {
         canvas.width = width = frame.width; canvas.height = height = frame.height;
       }
@@ -15,11 +16,11 @@ export function createVideo(canvas) {
       shownSlot=frame.slot;
       const rows=flip ? height : frame.rows, top=flip ? 0 : frame.top;
       const rgb=new Uint8Array(frame.buffer,flip ? 0 : frame.byteOffset || 0,width*rows*step);
-      const img=ctx.createImageData(width,rows);
+      if(!image || image.width!==width || image.height!==rows) image=ctx.createImageData(width,rows);
       for (let i=0,j=0;i<rgb.length;i+=step,j+=4) {
-        img.data[j]=rgb[i+(bgr?2:0)]; img.data[j+1]=rgb[i+1]; img.data[j+2]=rgb[i+(bgr?0:2)]; img.data[j+3]=255;
+        image.data[j]=rgb[i+(bgr?2:0)]; image.data[j+1]=rgb[i+1]; image.data[j+2]=rgb[i+(bgr?0:2)]; image.data[j+3]=255;
       }
-      ctx.putImageData(img,0,top);
+      ctx.putImageData(image,0,top);
     }};
   }
   const program = gl.createProgram();

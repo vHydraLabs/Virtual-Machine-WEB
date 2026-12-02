@@ -1,5 +1,5 @@
 // A real-mode guest writes a band of VGA memory or flips between two VBE pages.
-// The PIT is set to ~240 Hz so the guest can supply more than 120 changes/s.
+// The PIT is set to ~229 Hz so the guest can supply more than 120 changes/s.
 const fs=require("node:fs");
 const {chromium}=require("playwright");
 const os=require("node:os");

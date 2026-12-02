@@ -52,7 +52,8 @@ export class VgaDisplay {
       this.state="compatibility";
       this.nextScreenshot=performance.now()+250;
       return frame;
-    } catch {
+    } catch (error) {
+      if(this.state!=="unsupported") console.warn("QEMU compatibility display:",error.message);
       this.state="unsupported";
       this.nextScreenshot=performance.now()+2000;
     } finally {

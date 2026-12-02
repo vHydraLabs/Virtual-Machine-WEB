@@ -110,7 +110,7 @@ const {chromium} = require("playwright");
           ctx.drawImage(canvas,0,0);
           const [r,g,b]=ctx.getImageData(0,0,1,1).data;
           return r<20 && g>120 && b<20;
-        },null,{timeout:120000});
+        },null,{timeout:35000});
         await page.locator("#viewport").focus();
         await page.keyboard.press("Enter");
         await page.waitForFunction(() => {
@@ -163,6 +163,8 @@ const {chromium} = require("playwright");
   } catch (error) {
     console.error(await page.evaluate(() => ({
       status:document.querySelector("#status")?.textContent, error:document.querySelector("#error")?.textContent,
+      video:document.querySelector("#engineInfo")?.textContent, fps:document.querySelector("#fps")?.textContent,
+      pixel:(()=>{const ctx=document.createElement("canvas").getContext("2d");ctx.drawImage(document.querySelector("#screen"),0,0);return [...ctx.getImageData(0,0,1,1).data];})(),
       isolated:crossOriginIsolated, probe:document.body.dataset.probeTail
     })).catch(() => ({})));
     throw error;

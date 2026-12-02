@@ -1,14 +1,14 @@
 name: Publicar Hydra Labs
 on:
   push:
-    branches: [main]
+    branches: [main, 'maintenance/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: pages-${{ github.event.pull_request.number || 'production' }}
+  group: pages-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   build:
@@ -38,7 +38,7 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
           node scripts/smoke.cjs
           bash scripts/network-test.sh
-      - if: github.event_name != 'pull_request'
+      - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist

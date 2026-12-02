@@ -10,7 +10,7 @@ on:
       - 'scripts/bench-video.cjs'
       - '.github/workflows/video-rate.yml'
   push:
-    branches: [main]
+    branches: [main, 'maintenance/**']
     paths:
       - 'shared-video.mjs'
       - 'vga.mjs'
@@ -20,6 +20,9 @@ on:
       - 'scripts/bench-video.cjs'
       - 'scripts/video-probe.S'
       - '.github/workflows/video-rate.yml'
+concurrency:
+  group: video-rate-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -41,7 +44,7 @@ jobs:
       - name: Select baseline display implementation
         if: matrix.version == 'baseline'
         env:
-          BASE: ${{ github.event.pull_request.base.sha || 'cd42aea5d2f334d21a078f5ea3eb505987c77fc3' }}
+          BASE: ${{ github.event.pull_request.base.sha || (github.ref != 'refs/heads/main' && 'origin/main') || 'cd42aea5d2f334d21a078f5ea3eb505987c77fc3' }}
         run: |
           if git cat-file -e "$BASE:shared-video.mjs"; then
             git show "$BASE:shared-video.mjs" > dist/shared-video.mjs
@@ -51,7 +54,7 @@ jobs:
           done
       - name: Measure changing guest pixels at 1024 × 768
         env:
-          CAPTURE_HZ: ${{ github.event_name == 'pull_request' && '60' || '120' }}
+          CAPTURE_HZ: ${{ github.ref != 'refs/heads/main' && '60' || '120' }}
           EXPECT_SHARED: ${{ matrix.version == 'candidate' && '1' || '0' }}
         run: |
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1

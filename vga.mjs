@@ -7,19 +7,10 @@ const ega = [
 const planarModes={0x0d:[320,200],0x0e:[640,200],0x10:[640,350],0x12:[640,480]};
 const word = (bytes,at) => bytes[at] | bytes[at+1]<<8;
 
-// QEMU screendump writes a P6 header followed immediately by packed RGB.
-function screenshot(bytes) {
-  let end=0,lines=0;
-  while(end<bytes.length && end<96 && lines<3) {
-    if(bytes[end++]===10) lines++;
-  }
-  const header=String.fromCharCode(...bytes.subarray(0,end));
-  const match=/^P6\r?\n(\d+) (\d+)\r?\n255\r?\n$/.exec(header);
-  if(!match) throw Error("Invalid QEMU screenshot header");
-  const width=Number(match[1]),height=Number(match[2]);
-  if(!width || !height || width*height*3!==bytes.length-end) throw Error("Invalid QEMU screenshot dimensions");
-  return {width,height,rgb:bytes.subarray(end)};
-}
+// Offsets in the pinned wasm32 VGACommonState (also used by the MMIO hook).
+// Validate the VRAM pointer against QMP before reading private device fields.
+const vgaOffsets={vram:4,graphics:890,attribute:1147,crtc:1173,dac8:1440,palette:1444,vbe:2302};
+const dacByte=value=>((value&63)<<2)|((value&1)*3);
 
 export class VgaDisplay {
   constructor(module,monitor,modeInterval=200) {
@@ -41,24 +32,67 @@ export class VgaDisplay {
     this.ram=await this.hostAddress(0);
     this.capacity=fb.size; this.registerAddress=regs.address+0x500;
   }
-  async compatibilityFrame() {
+  compatibilityFrame(legacy, indexedVbe=false) {
     this.textSignature=null;
     this.lastPlanar=null;
-    if(performance.now()<this.nextScreenshot) return;
-    const path="/vga-fallback.ppm", fs=this.module.FS;
-    try {
-      await this.monitor.command("screendump",{filename:path},5000);
-      const frame=screenshot(fs.readFile(path));
-      this.state="compatibility";
-      this.nextScreenshot=performance.now()+250;
-      return frame;
-    } catch (error) {
-      if(this.state!=="unsupported") console.warn("QEMU compatibility display:",error.message);
-      this.state="unsupported";
-      this.nextScreenshot=performance.now()+2000;
-    } finally {
-      if(fs.analyzePath(path).exists) fs.unlink(path);
+    const heap=this.module.HEAPU8;
+    const base=this.module.vbeRegisterAddress-vgaOffsets.vbe;
+    const unavailable=()=>{this.state="unsupported";};
+    if(!Number.isInteger(base) || base<0 || base+vgaOffsets.vbe+20>heap.length ||
+       new DataView(heap.buffer,base+vgaOffsets.vram,4).getUint32(0,true)!==this.vram) return unavailable();
+    const cr=base+vgaOffsets.crtc,gr=base+vgaOffsets.graphics,ar=base+vgaOffsets.attribute;
+    const planar=!indexedVbe && (heap[gr+5]&0x60)===0;
+    let width,height,stride,offset;
+    if(indexedVbe) {
+      width=word(this.mode,2);height=word(this.mode,4);stride=word(this.mode,12)||width;
+      offset=word(this.mode,18)*stride+word(this.mode,16);
+    } else if(legacy===0x13 && (heap[gr+5]&0x60)===0x40) {
+      width=320;height=200;stride=heap[cr+0x13]*8;
+      offset=(heap[cr+0x0c]*256+heap[cr+0x0d])*4;
+    } else if(planar && legacy===0xff && (heap[gr+6]&1)) {
+      // Drivers may program VGA directly and leave FFh in the BIOS data area.
+      width=(heap[cr+1]+1)*8;
+      height=1+((heap[cr+0x12]) | ((heap[cr+7]&2)<<7) | ((heap[cr+7]&64)<<3));
+      stride=heap[cr+0x13]*8;
+      offset=(heap[cr+0x0c]*256+heap[cr+0x0d])*4;
+      // Only claim the single-scan, linear four-plane layout decoded below.
+      if((heap[cr+9]&0x9f) || (heap[cr+0x17]&3)!==3) return unavailable();
+    } else return unavailable();
+    const rowBytes=planar ? width/2 : width;
+    if(!width || !height || width>4096 || height>2160 || stride<rowBytes ||
+       offset+(height-1)*stride+rowBytes>this.capacity) return unavailable();
+    const now=performance.now();
+    if(this.state==="compatibility" && now<this.nextCapture) return;
+    this.state="compatibility";
+    this.nextCapture=now+1000/15;
+    const palette=this.palette || (this.palette=new Uint8Array(768));
+    const wideDac=!planar && heap[base+vgaOffsets.dac8]!==0;
+    for(let i=0;i<(planar?16:256);i++) {
+      let entry=i;
+      if(planar) {
+        const page=heap[ar+0x14], color=heap[ar+i];
+        entry=heap[ar+0x10]&0x80 ? ((page&15)<<4)|(color&15) : ((page&12)<<4)|(color&63);
+      }
+      for(let c=0;c<3;c++) {
+        const value=heap[base+vgaOffsets.palette+entry*3+c];
+        palette[i*3+c]=wideDac ? value : dacByte(value);
+      }
     }
+    const out=this.output(width,height);
+    for(let y=0,j=0;y<height;y++) {
+      const line=this.vram+offset+y*stride;
+      for(let x=0;x<width;x++) {
+        let index;
+        if(planar) {
+          const group=line+(x>>>3)*4,mask=128>>(x&7);
+          index=(heap[group]&mask?1:0)|(heap[group+1]&mask?2:0)|
+                (heap[group+2]&mask?4:0)|(heap[group+3]&mask?8:0);
+        } else index=heap[line+x];
+        const color=index*3;
+        out[j++]=palette[color];out[j++]=palette[color+1];out[j++]=palette[color+2];
+      }
+    }
+    return {width,height,rgb:out};
   }
   async getFrame() {
     const now=performance.now();
@@ -87,7 +121,8 @@ export class VgaDisplay {
       const bytes=Math.ceil(depth/8),stride=(word(mode,12)||width)*bytes;
       const offset=word(mode,18)*stride+word(mode,16)*bytes;
       this.lastPlanar=null;
-      if (!width || !height || ![15,16,24,32].includes(depth) || offset+(height-1)*stride+width*bytes>this.capacity) return this.compatibilityFrame();
+      if(depth===8) return this.compatibilityFrame(null,true);
+      if (!width || !height || ![15,16,24,32].includes(depth) || offset+(height-1)*stride+width*bytes>this.capacity) {this.state="unsupported";return;}
       this.state="ready";
       this.textSignature=null;
       if (bytes>=3 && stride===width*bytes) {
@@ -138,7 +173,7 @@ export class VgaDisplay {
       return;
     }
     this.lastPlanar=null;
-    if (![0,1,2,3,7].includes(legacy)) return this.compatibilityFrame();
+    if (![0,1,2,3,7].includes(legacy)) return this.compatibilityFrame(legacy);
     const cols=word(heap,bda+0x44a), rows=heap[bda+0x484]+1, ch=word(heap,bda+0x485);
     if (!cols || cols>160 || !rows || rows>100 || !ch || ch>32) return;
     this.state="ready";

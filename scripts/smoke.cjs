@@ -115,6 +115,16 @@ const {chromium} = require("playwright");
         await page.keyboard.press("Enter");
         await page.waitForFunction(() => {
           const screen=document.querySelector("#screen");
+          if(screen.width!==640 || screen.height!==480) return false;
+          const ctx=document.createElement("canvas").getContext("2d");
+          ctx.drawImage(screen,0,0);
+          const [r,g,b]=ctx.getImageData(0,0,1,1).data;
+          return r<10 && g>90 && g<120 && b>245;
+        },null,{timeout:15000});
+        console.log("Indexed VGA and driver-programmed planar VGA rendered guest palette colors.");
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(() => {
+          const screen=document.querySelector("#screen");
           return (!screen.hidden && screen.width===1024 && screen.height===768) || document.querySelector("#error").textContent;
         },null,{timeout:120000});
         const fault=await page.locator("#error").textContent();

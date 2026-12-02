@@ -37,7 +37,15 @@ export class VgaDisplay {
     this.lastPlanar=null;
     const heap=this.module.HEAPU8;
     const base=this.module.vbeRegisterAddress-vgaOffsets.vbe;
-    const unavailable=()=>{this.state="unsupported";};
+    const unavailable=()=>{
+      if(this.state!=="unsupported" && Number.isInteger(base)) {
+        const sample=Array.from(heap.subarray(base,base+2310));
+        const signatures=[[95,79,80],[95,79],[0,0,0,0,0,42,0,42,0],[0,0,0,0,0,0xa5],[0,0,0,0,0x40],[0,0,0,0,0,0x40]];
+        const indexes=signatures.map(sig=>sample.flatMap((v,i)=>sig.every((c,j)=>sample[i+j]===c)?[i]:[]).slice(0,12));
+        console.debug("VGA layout",JSON.stringify({legacy,head:sample.slice(0,12),vram:this.vram,cap:this.capacity,graphics:sample.slice(890,902),cr:sample.slice(1173,1198),indexes}));
+      } else if(this.state!=="unsupported") console.debug("VGA layout awaiting a device address",legacy);
+      this.state="unsupported";
+    };
     if(!Number.isInteger(base) || base<0 || base+vgaOffsets.vbe+20>heap.length ||
        new DataView(heap.buffer,base+vgaOffsets.vram,4).getUint32(0,true)!==this.vram) return unavailable();
     const cr=base+vgaOffsets.crtc,gr=base+vgaOffsets.graphics,ar=base+vgaOffsets.attribute;

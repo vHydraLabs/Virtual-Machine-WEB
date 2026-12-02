@@ -9,7 +9,7 @@ const word = (bytes,at) => bytes[at] | bytes[at+1]<<8;
 
 // Offsets in the pinned wasm32 VGACommonState (also used by the MMIO hook).
 // Validate the VRAM pointer against QMP before reading private device fields.
-const vgaOffsets={vram:4,graphics:890,attribute:1147,crtc:1173,dac8:1440,palette:1444,vbe:2302};
+const vgaOffsets={vram:4,graphics:898,attribute:1155,crtc:1181,dac8:1448,palette:1452,vbe:2302};
 const dacByte=value=>((value&63)<<2)|((value&1)*3);
 
 export class VgaDisplay {
@@ -37,17 +37,11 @@ export class VgaDisplay {
     this.lastPlanar=null;
     const heap=this.module.HEAPU8;
     const base=this.module.vbeRegisterAddress-vgaOffsets.vbe;
-    const unavailable=()=>{
-      if(this.state!=="unsupported" && Number.isInteger(base)) {
-        const sample=Array.from(heap.subarray(base,base+2310));
-        const signatures=[[95,79,80],[95,79],[0,0,0,0,0,42,0,42,0],[0,0,0,0,0,0xa5],[0,0,0,0,0x40],[0,0,0,0,0,0x40]];
-        const indexes=signatures.map(sig=>sample.flatMap((v,i)=>sig.every((c,j)=>sample[i+j]===c)?[i]:[]).slice(0,12));
-        console.debug("VGA layout",JSON.stringify({legacy,head:sample.slice(0,12),vram:this.vram,cap:this.capacity,graphics:sample.slice(890,902),cr:sample.slice(1173,1198),indexes}));
-      } else if(this.state!=="unsupported") console.debug("VGA layout awaiting a device address",legacy);
-      this.state="unsupported";
-    };
+    const now=performance.now();
+    if(this.state==="compatibility" && now<this.nextCapture) return;
+    this.state="unsupported";
     if(!Number.isInteger(base) || base<0 || base+vgaOffsets.vbe+20>heap.length ||
-       new DataView(heap.buffer,base+vgaOffsets.vram,4).getUint32(0,true)!==this.vram) return unavailable();
+       new DataView(heap.buffer,base+vgaOffsets.vram,4).getUint32(0,true)!==this.vram) return;
     const cr=base+vgaOffsets.crtc,gr=base+vgaOffsets.graphics,ar=base+vgaOffsets.attribute;
     const planar=!indexedVbe && (heap[gr+5]&0x60)===0;
     let width,height,stride,offset;
@@ -64,13 +58,11 @@ export class VgaDisplay {
       stride=heap[cr+0x13]*8;
       offset=(heap[cr+0x0c]*256+heap[cr+0x0d])*4;
       // Only claim the single-scan, linear four-plane layout decoded below.
-      if((heap[cr+9]&0x9f) || (heap[cr+0x17]&3)!==3) return unavailable();
-    } else return unavailable();
+      if((heap[cr+9]&0x9f) || (heap[cr+0x17]&3)!==3) return;
+    } else return;
     const rowBytes=planar ? width/2 : width;
     if(!width || !height || width>4096 || height>2160 || stride<rowBytes ||
-       offset+(height-1)*stride+rowBytes>this.capacity) return unavailable();
-    const now=performance.now();
-    if(this.state==="compatibility" && now<this.nextCapture) return;
+       offset+(height-1)*stride+rowBytes>this.capacity) return;
     this.state="compatibility";
     this.nextCapture=now+1000/15;
     const palette=this.palette || (this.palette=new Uint8Array(768));
